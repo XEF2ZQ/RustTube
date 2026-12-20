@@ -115,6 +115,37 @@ instead of 14.7 MB at the on-screen size. With an overlay plane the scaling is
 free; without one, DWM's scaled composition is a single read of the 8.3 MB
 frame.
 
+## Measured afterwards
+
+Each build played the same 1080p video (most likely 60 fps) on battery, and I
+read the Windows discharge once per build. These are single readings, not a
+benchmark (see `docs/z5/measurements.json`).
+
+At 60 fps the model gives these dynamic powers:
+
+- **Software path:** 46 mJ × 60 = 2.76 W, plus 3.0 W residency loss
+  (`u` = 52 %, capped), so **5.76 W**
+- **v1 (shared texture):** **6.3 W**
+- **v2 (video layer):** **1.38 W** composed, **0.98 W** with an overlay plane
+
+| Difference | Model | Measured |
+|---|---|---|
+| v2 vs v1 | −4.9 W | −7.6 W or more (16 W or more → 8.4 W) |
+| v2 vs software path | −4.4 W | −1.5 W (9.9 W → 8.4 W) |
+| v1 vs software path | +0.5 W | +6.1 W or more |
+
+The ranking is right, but the sizes are not:
+
+- **The model priced work by bytes and busy time, not by the clock it forces.**
+  mpv's default renderer runs at 60 fps with lanczos scaling, fp16 FBOs and
+  dithering, and the two devices synchronize every frame. All of that seems to
+  keep the 890M at much higher clocks than the byte count suggests.
+- **The software path's CPU conversion is cheaper than the assumed 7 ms.** It
+  is fast-bilinear swscale/zimg code, vectorized for AVX-512.
+
+The readings also changed a second variable: the v2 build dropped Polly,
+`-funroll-loops` and loop vectorization, which the other two still had.
+
 ## Where each rule lives
 
 | Rule | Code |

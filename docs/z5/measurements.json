@@ -1,0 +1,39 @@
+{
+  "about": "Battery discharge while playing the same 1080p YouTube video (War Thunder gameplay, 'The F-35 Is absolutely Ridiculous' by Corb, most likely 60 fps) in RustTube on battery. One reading per build, read by the author from the Windows battery discharge readout. Not a controlled benchmark: brightness, refresh rate and background load were not fixed or recorded.",
+  "date": "2026-12-20",
+  "battery_full_charge_wh": 74.68,
+  "builds": [
+    {
+      "id": "layer",
+      "name": "RustTube Z5 · DirectComposition video layer (this fork)",
+      "commit": "f1cb2d7",
+      "flags": "znver5, opt-level 3, ThinLTO, CGU 8, clang/lld 23; no Polly, no -funroll-loops, no loop vectorization",
+      "discharge_w": 8.4
+    },
+    {
+      "id": "original",
+      "name": "RustTube 1.4.0 · original software rendering, same toolchain",
+      "commit": "e8d2003",
+      "flags": "znver5, opt-level 3, ThinLTO, CGU 8, clang/lld 23; Polly, -funroll-loops, loop vectorization",
+      "discharge_w": 9.9
+    },
+    {
+      "id": "texture",
+      "name": "First GPU fork · shared texture drawn by GPUI",
+      "commit": "da6e785",
+      "flags": "znver5, opt-level 3, ThinLTO, CGU 8, clang/lld 23; Polly, -funroll-loops, loop vectorization",
+      "discharge_w": 16.0,
+      "note": "reported as 16 W or more"
+    }
+  ],
+  "model": {
+    "source": "docs/windows-video-layer-power-model.md (written before the readings)",
+    "fps": 60,
+    "dynamic_w": {"layer": 1.38, "layer_mpo": 0.98, "original": 5.76, "texture": 6.3},
+    "per_frame": {
+      "dram_mb": {"layer": 33.8, "original": 142, "texture": 210},
+      "cpu_ms": {"layer": 0.88, "original": 7.0, "texture": 5.0},
+      "gpu_ms": {"layer": 0.58, "original": 1.6, "texture": 3.2}
+    }
+  }
+}

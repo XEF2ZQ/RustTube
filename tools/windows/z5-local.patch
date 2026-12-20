@@ -1,0 +1,45 @@
+diff --git a/src/player/controller.rs b/src/player/controller.rs
+index d022b39..5b1f30c 100644
+--- a/src/player/controller.rs
++++ b/src/player/controller.rs
+@@ -535,6 +535,8 @@ impl Player {
+             ("vo", "libmpv"),
+             ("vid", if self.video_visible() { "auto" } else { "no" }),
+             ("hwdec", hw),
++            #[cfg(windows)]
++            ("d3d11-adapter", "AMD Radeon(TM) 890M Graphics"),
+             ("keep-open", "yes"),
+             ("idle", "yes"),
+             ("ytdl", "no"),
+diff --git a/src/player/mpv.rs b/src/player/mpv.rs
+index 44175fa..87096cf 100644
+--- a/src/player/mpv.rs
++++ b/src/player/mpv.rs
+@@ -250,8 +250,6 @@ fn lib() -> Result<&'static (Library, Fns)> {
+         if let Some(d) = &exe_dir {
+             candidates.extend(LIBRARY_NAMES.iter().map(|name| d.join(name)));
+         }
+-        #[cfg(windows)]
+-        candidates.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/third_party/mpv/libmpv-2.dll")));
+         #[cfg(target_os = "macos")]
+         {
+             if let Some(d) = &exe_dir {
+@@ -267,7 +265,7 @@ fn lib() -> Result<&'static (Library, Fns)> {
+             candidates.push(PathBuf::from("/usr/local/lib/libmpv.2.dylib"));
+             candidates.push(PathBuf::from("/usr/local/lib/libmpv.dylib"));
+         }
+-        #[cfg(not(target_os = "linux"))]
++        #[cfg(not(any(windows, target_os = "linux")))]
+         candidates.extend(LIBRARY_NAMES.iter().map(PathBuf::from));
+         open_library(candidates)
+     })
+@@ -616,6 +614,9 @@ impl Mpv {
+             if h.is_null() {
+                 return Err(anyhow!("mpv_create failed"));
+             }
++            for key in [c"config", c"load-scripts"] {
++                (f.set_option_string)(h, key.as_ptr(), c"no".as_ptr());
++            }
+             for (k, v) in options {
+                 let k = CString::new(*k)?;
+                 let v = CString::new(*v)?;

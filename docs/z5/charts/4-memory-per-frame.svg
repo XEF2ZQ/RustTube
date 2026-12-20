@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="303" viewBox="0 0 960 303">
+<rect width="960" height="303" fill="#ffffff"/>
+<rect x="0.5" y="0.5" width="959" height="302" fill="none" stroke="#c8c8c8"/>
+<text x="480.0" y="36.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="21" fill="#262626" text-anchor="middle" font-weight="normal" >Modelled memory traffic per video frame</text>
+<text x="480.0" y="60.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >1080p source, player at 1680×945 physical pixels on a 2560×1600 panel · shorter is less work</text>
+<line x1="220.0" y1="84" x2="220.0" y2="157" stroke="#dcdcdc"/>
+<text x="220.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >0.0 MB</text>
+<line x1="318.3" y1="84" x2="318.3" y2="157" stroke="#dcdcdc"/>
+<text x="318.3" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >40.0 MB</text>
+<line x1="416.7" y1="84" x2="416.7" y2="157" stroke="#dcdcdc"/>
+<text x="416.7" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >80.0 MB</text>
+<line x1="515.0" y1="84" x2="515.0" y2="157" stroke="#dcdcdc"/>
+<text x="515.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >120.0 MB</text>
+<line x1="613.3" y1="84" x2="613.3" y2="157" stroke="#dcdcdc"/>
+<text x="613.3" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >160.0 MB</text>
+<line x1="711.7" y1="84" x2="711.7" y2="157" stroke="#dcdcdc"/>
+<text x="711.7" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >200.0 MB</text>
+<line x1="810.0" y1="84" x2="810.0" y2="157" stroke="#dcdcdc"/>
+<text x="810.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >240.0 MB</text>
+<text x="208.0" y="116.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >DRAM traffic</text>
+<text x="208.0" y="130.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >MB per frame</text>
+<rect x="220" y="92" width="83.1" height="15" fill="#C0504D"/>
+<text x="308.1" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >33.8 MB</text>
+<rect x="220" y="109" width="349.1" height="15" fill="#4F81BD"/>
+<text x="574.1" y="120.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >142.0 MB</text>
+<rect x="220" y="126" width="516.2" height="15" fill="#1a1a1a"/>
+<text x="741.2" y="137.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >210.0 MB</text>
+<line x1="220" y1="84" x2="220" y2="157" stroke="#8a8a8a"/>
+<rect x="220" y="187" width="12" height="12" fill="#C0504D"/>
+<text x="240.0" y="197.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube Z5 · DirectComposition video layer (this fork)</text>
+<rect x="220" y="209" width="12" height="12" fill="#4F81BD"/>
+<text x="240.0" y="219.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube 1.4.0 · original software rendering, same toolchain</text>
+<rect x="220" y="231" width="12" height="12" fill="#1a1a1a"/>
+<text x="240.0" y="241.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >First GPU fork · shared texture redrawn by GPUI every frame</text>
+<text x="480.0" y="289.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Model estimate, not a counter · video decoding is the same in every build and left out</text>
+</svg>

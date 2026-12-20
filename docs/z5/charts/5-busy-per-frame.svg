@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="368" viewBox="0 0 960 368">
+<rect width="960" height="368" fill="#ffffff"/>
+<rect x="0.5" y="0.5" width="959" height="367" fill="none" stroke="#c8c8c8"/>
+<text x="480.0" y="36.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="21" fill="#262626" text-anchor="middle" font-weight="normal" >Modelled CPU and GPU time per video frame</text>
+<text x="480.0" y="60.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >1080p source, player at 1680×945 physical pixels · a 60 fps frame lasts 16.7 ms · shorter is less work</text>
+<line x1="220.0" y1="84" x2="220.0" y2="222" stroke="#dcdcdc"/>
+<text x="220.0" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >0.00 ms</text>
+<line x1="293.8" y1="84" x2="293.8" y2="222" stroke="#dcdcdc"/>
+<text x="293.8" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >1.00 ms</text>
+<line x1="367.5" y1="84" x2="367.5" y2="222" stroke="#dcdcdc"/>
+<text x="367.5" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >2.00 ms</text>
+<line x1="441.2" y1="84" x2="441.2" y2="222" stroke="#dcdcdc"/>
+<text x="441.2" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >3.00 ms</text>
+<line x1="515.0" y1="84" x2="515.0" y2="222" stroke="#dcdcdc"/>
+<text x="515.0" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >4.00 ms</text>
+<line x1="588.8" y1="84" x2="588.8" y2="222" stroke="#dcdcdc"/>
+<text x="588.8" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >5.00 ms</text>
+<line x1="662.5" y1="84" x2="662.5" y2="222" stroke="#dcdcdc"/>
+<text x="662.5" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >6.00 ms</text>
+<line x1="736.2" y1="84" x2="736.2" y2="222" stroke="#dcdcdc"/>
+<text x="736.2" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >7.00 ms</text>
+<line x1="810.0" y1="84" x2="810.0" y2="222" stroke="#dcdcdc"/>
+<text x="810.0" y="238.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >8.00 ms</text>
+<text x="208.0" y="116.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >CPU busy</text>
+<text x="208.0" y="130.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >ms per frame</text>
+<rect x="220" y="92" width="64.9" height="15" fill="#C0504D"/>
+<text x="289.9" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >0.88 ms</text>
+<rect x="220" y="109" width="516.2" height="15" fill="#4F81BD"/>
+<text x="741.2" y="120.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >7.00 ms</text>
+<rect x="220" y="126" width="368.8" height="15" fill="#1a1a1a"/>
+<text x="593.8" y="137.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >5.00 ms</text>
+<text x="208.0" y="181.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >GPU 3D engine busy</text>
+<text x="208.0" y="195.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >ms per frame</text>
+<rect x="220" y="157" width="42.8" height="15" fill="#C0504D"/>
+<text x="267.8" y="168.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >0.58 ms</text>
+<rect x="220" y="174" width="118.0" height="15" fill="#4F81BD"/>
+<text x="343.0" y="185.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >1.60 ms</text>
+<rect x="220" y="191" width="236.0" height="15" fill="#1a1a1a"/>
+<text x="461.0" y="202.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >3.20 ms</text>
+<line x1="220" y1="84" x2="220" y2="222" stroke="#8a8a8a"/>
+<rect x="220" y="252" width="12" height="12" fill="#C0504D"/>
+<text x="240.0" y="262.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube Z5 · DirectComposition video layer (this fork)</text>
+<rect x="220" y="274" width="12" height="12" fill="#4F81BD"/>
+<text x="240.0" y="284.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube 1.4.0 · original software rendering, same toolchain</text>
+<rect x="220" y="296" width="12" height="12" fill="#1a1a1a"/>
+<text x="240.0" y="306.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >First GPU fork · shared texture redrawn by GPUI every frame</text>
+<text x="480.0" y="354.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Model estimates, not counters · every busy burst also keeps the chip out of deep sleep for a while</text>
+</svg>

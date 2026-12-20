@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360">
+<rect width="960" height="360" fill="#ffffff"/>
+<rect x="0.5" y="0.5" width="959" height="359" fill="none" stroke="#c8c8c8"/>
+<text x="480.0" y="36.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="21" fill="#262626" text-anchor="middle" font-weight="normal" >What the power model predicted, and what was measured</text>
+<text x="480.0" y="60.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Watts between two builds at 1080p60 · model in docs/windows-video-layer-power-model.md</text>
+<line x1="220.0" y1="84" x2="220.0" y2="236" stroke="#dcdcdc"/>
+<text x="220.0" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >0.0 W</text>
+<line x1="285.6" y1="84" x2="285.6" y2="236" stroke="#dcdcdc"/>
+<text x="285.6" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >1.0 W</text>
+<line x1="351.1" y1="84" x2="351.1" y2="236" stroke="#dcdcdc"/>
+<text x="351.1" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >2.0 W</text>
+<line x1="416.7" y1="84" x2="416.7" y2="236" stroke="#dcdcdc"/>
+<text x="416.7" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >3.0 W</text>
+<line x1="482.2" y1="84" x2="482.2" y2="236" stroke="#dcdcdc"/>
+<text x="482.2" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >4.0 W</text>
+<line x1="547.8" y1="84" x2="547.8" y2="236" stroke="#dcdcdc"/>
+<text x="547.8" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >5.0 W</text>
+<line x1="613.3" y1="84" x2="613.3" y2="236" stroke="#dcdcdc"/>
+<text x="613.3" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >6.0 W</text>
+<line x1="678.9" y1="84" x2="678.9" y2="236" stroke="#dcdcdc"/>
+<text x="678.9" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >7.0 W</text>
+<line x1="744.4" y1="84" x2="744.4" y2="236" stroke="#dcdcdc"/>
+<text x="744.4" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >8.0 W</text>
+<line x1="810.0" y1="84" x2="810.0" y2="236" stroke="#dcdcdc"/>
+<text x="810.0" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >9.0 W</text>
+<text x="208.0" y="108.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Video layer vs</text>
+<text x="208.0" y="122.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >first GPU fork (W saved)</text>
+<rect x="220" y="92" width="322.5" height="15" fill="#8064A2"/>
+<text x="547.5" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >4.9 W</text>
+<rect x="220" y="109" width="498.2" height="15" fill="#C0504D"/>
+<text x="723.2" y="120.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >7.6 W</text>
+<text x="208.0" y="156.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Video layer vs</text>
+<text x="208.0" y="170.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >original (W saved)</text>
+<rect x="220" y="140" width="287.1" height="15" fill="#8064A2"/>
+<text x="512.1" y="151.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >4.4 W</text>
+<rect x="220" y="157" width="98.3" height="15" fill="#C0504D"/>
+<text x="323.3" y="168.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >1.5 W</text>
+<text x="208.0" y="204.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >First GPU fork vs</text>
+<text x="208.0" y="218.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >original (W added)</text>
+<rect x="220" y="188" width="35.4" height="15" fill="#8064A2"/>
+<text x="260.4" y="199.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >0.5 W</text>
+<rect x="220" y="205" width="399.9" height="15" fill="#C0504D"/>
+<text x="624.9" y="216.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >6.1 W</text>
+<line x1="220" y1="84" x2="220" y2="236" stroke="#8a8a8a"/>
+<rect x="220" y="266" width="12" height="12" fill="#8064A2"/>
+<text x="240.0" y="276.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >Power model, written before the readings (60 fps)</text>
+<rect x="220" y="288" width="12" height="12" fill="#C0504D"/>
+<text x="240.0" y="298.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >Measured: one battery-discharge reading per build</text>
+<text x="480.0" y="346.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Right direction for the layer; the model underrated the first GPU fork's cost and overrated the original's</text>
+</svg>

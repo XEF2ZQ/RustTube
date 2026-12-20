@@ -1,386 +1,277 @@
-<p align="center">
-  <img src="assets/logo.png" alt="RustTube" width="120">
-</p>
+<div align="center">
 
-<h1 align="center">RustTube</h1>
+<img src="docs/z5/charts/0-hero.svg" alt="RustTube Z5: Chromium's DirectComposition video layer in Rust, built for AMD Zen 5" width="100%">
 
-<p align="center">
-  A native YouTube client for macOS, Windows and Linux, written in Rust.<br>
-  No browser, no ads, no tracking. SponsorBlock, DeArrow and Return YouTube Dislike built in.
-</p>
+<br>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-0078D6" alt="macOS, Windows and Linux">
-  <img src="https://img.shields.io/github/v/release/amitskr/RustTube?include_prereleases&sort=semver&label=release" alt="Latest release">
-  <a href="https://github.com/amitskr/RustTube/releases"><img src="https://img.shields.io/github/downloads/amitskr/RustTube/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
-  <img src="https://img.shields.io/badge/built%20with-Rust-B7410E" alt="Rust">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
-</p>
+![Rust](https://img.shields.io/badge/Rust-1.100.0%20·%20gnullvm-B7410E?logo=rust&logoColor=white)
+![Target](https://img.shields.io/badge/target--cpu-znver5-ED1C24?logo=amd&logoColor=white)
+![LTO](https://img.shields.io/badge/ThinLTO-opt--level%203%20·%20CGU%208-6E40C9)
+![LLVM](https://img.shields.io/badge/clang%20%2B%20lld-23.0-262D3A?logo=llvm)
+![Video](https://img.shields.io/badge/video-DirectComposition%20layer%20·%20d3d11va-1E7B34)
+![libmpv](https://img.shields.io/badge/libmpv-0.42.0-690F7A)
+![Platform](https://img.shields.io/badge/Windows%2011-x64-0078D4?logo=windows)
+[![License](https://img.shields.io/badge/license-MIT-555555)](LICENSE)
 
-<p align="center">
-  <img src="docs/screenshots/home.png" alt="Home feed" width="900">
-</p>
+**A fork of [RustTube](https://github.com/amitskr/RustTube) that shows YouTube video the way Chromium does on Windows,<br>built for one CPU, and measured on its battery.**
 
-## Why
+</div>
 
-I wanted YouTube on my desktop without keeping a browser tab open, and without the
-ads, autoplaying junk and sponsor reads. The existing options were either Electron
-apps that eat a gigabyte of RAM or web frontends that break every other week.
-RustTube is a single native app: the UI is drawn on the GPU with
-[GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), and video
-goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
+---
 
-## What it does
+## ⚡ In 30 seconds
 
-**No ads, anywhere**
-- No pre-roll, mid-roll or overlay ads: the app plays the video stream directly, so YouTube's ads are never loaded
-- No promoted videos, banners or sponsored cards in Home, search or Shorts
-- Sponsor reads inside videos are skipped too, with SponsorBlock (below)
-- Nothing to install or keep updated: it isn't an ad blocker that YouTube can break, ads simply aren't part of how the app plays video
+| Question | Answer |
+|---|---|
+| **What** | [RustTube 1.4.0](https://github.com/amitskr/RustTube), a native YouTube client in Rust, with **Chromium's video presentation model** rebuilt in Rust: the video gets **its own DirectComposition layer** and swap chain, and the app's UI is **no longer redrawn for every video frame** |
+| **How much power?** | **8.4 W** while playing a 1080p60 video, against **9.9 W** for the original RustTube built with the same toolchain (**−15 %**) and **16 W or more** for my first GPU version (**−48 %**) |
+| **Battery life** | **≈ 8.9 h** of 1080p60 playback on a full 74.7 Wh charge, up from **≈ 7.5 h** (an estimate: capacity ÷ discharge) |
+| **Built for** | **AMD Ryzen AI 9 HX 370** (Zen 5 + Zen 5c) with **Radeon 890M**: `-C target-cpu=znver5`, ThinLTO, clang and lld 23, **without** Polly, `-funroll-loops` or loop vectorization |
+| **Honesty clause** | **One battery reading per build**, taken by hand from Windows on the same video. It is **not a controlled benchmark**. The power model was written **before** the readings and was **right about direction but wrong about size** ([details](#-the-power-model-against-reality)) |
 
-**Watching**
-- Home, Shorts, Subscriptions, Explore categories, channels (including their courses and shows), and playlists
-- Search with filters, suggestions, recent searches and more results as you scroll
-- A personal Home without an account: "For you" recommends videos related to what you've watched and searched in the app, mixed with new uploads from your subscriptions. Signed in, Home is your own YouTube Home feed
-- A *Recently uploaded* chip on Home, like youtube.com's: videos from your Home feed and subscriptions uploaded in the last two weeks, newest first
-- Hover a video title in a grid or list to read the full title
-- Ctrl+click a link, or middle-click a video or a sidebar item, to open it in a background tab. A video's menu also has *Open in new tab*. Switch with Ctrl+Tab, Ctrl+1…9 or a click. Ctrl+T or the + button in the top bar opens a new tab. Ctrl+W or a middle click on the tab closes it.
-- Back and Forward buttons in the top bar, and your mouse's back and forward buttons work too
-- Videos made for kids (YouTube Kids) play and download like any other video
-- Old video annotations are back: notes, speech bubbles and clickable links from YouTube's annotation archive, drawn over the video where they used to be (turn them off in *Settings → Premium features* or from the player's gear menu)
-- Arabic, Hebrew and other right-to-left text is shown in the right order
-- Shorts follow your account's recommendations when you're signed in, or start from the Shorts you watched last
-- Download the current Short from the vertical player's download button
-- libmpv player with hardware decoding, codec preference (AV1, VP9 or H.264), 360p up to 4K, enhanced bitrate, speed control with a slider (remembered per channel or across videos if you want), captions you can style (font, colour, opacity, background and edge, with a live preview), chapters and seek-bar preview thumbnails
-- A chapters panel beside the player, like youtube.com: click the chapter name in the player bar (or *View all* under the description) to list every chapter with its thumbnail, follow the one playing, and jump to any of them
-- Timestamps in descriptions and comments seek the video and bring the player back into view
-- Resumes where you left off, remembers your last quality, autoplays the next video or loops, and plays whole playlists as a queue
-- Turn on *Original video titles* in Settings to show the creator's title when opening a video.
-- Hover over the video to step through available resolutions or adjust playback speed in 0.5× increments. Click the speed to reset it to 1×.
-- The picture-in-picture button opens the draggable in-app miniplayer or a floating window above other apps. Choose the mode in *Settings → Player*. Theater mode and fullscreen are also available, and the app remembers your theater setting.
-- Keeps playing when minimized, or pauses and resumes when you come back. On Windows, active video playback keeps the display awake.
-- Windows media controls can pause playback, resume it and move through the video queue.
-- On macOS, the keyboard's media keys, headphone buttons and the Now Playing widget in Control Center play, pause, seek and move through the video queue.
-- Music: signed in, *Explore → Music* shows YouTube's music picks for your account, and each song plays on as its mix. Music mode, offered when a mix starts or from the player's note button, works like YouTube Music: a player bar along the bottom of every page and a *Now playing* view with the cover art or the video beside what plays next. The player bar has a volume slider, and the mouse wheel over the bar changes the volume.
-- On Windows, *Settings → General → Minimize to tray* keeps Stream Tube in the notification area when you minimize or close the window. Use the tray icon to reopen or quit the app.
-- Start *Cast over LAN* in Settings and open the temporary link on a phone on the same trusted network. If the desktop has more than one local address, choose the one on your phone's network. Paste a YouTube video link to play it on the desktop.
-- Turn on *Independent tab playback* and restart Stream Tube to play up to three tabs at once. Each tab keeps its own queue. Background tabs play audio, and a tab with a floating picture-in-picture window keeps showing video there.
-- Live streams with live chat (Top chat or every message), and chatting when signed in
-- Shorts in a vertical player that moves to the next one by itself, or open them in the regular player. Shorts comments work like a video's: replies open as threads, and you can like, reply and post comments there too
-- Hold Space or press and hold the main video to play at 2x
-- Press `+` / `-` or `>` / `<` to move to the next or previous 0.25x playback speed step
-- Hover previews: rest the pointer on a thumbnail and it plays inside it, muted, with a seek bar to skip around
-- Most replayed graph with "jump ahead", ambient glow around the player (on or off from the player's gear menu), force original audio instead of auto-dubbing
-- Aspect ratio controls for ultrawide screens, like the Ultrawidify extension: *Auto* finds a film's black bars and crops them away so it fills a 21:9 or 32:9 monitor, or pick 21:9, 18:9 or 32:9, *Zoom to fill* or *Stretch*. Choose it from the player's gear menu or *Settings → Player*, or press *Z* to cycle
-- A screenshot button in the player bar
-- Step one frame at a time with `,` or `.` while paused, or with Previous frame and Next frame in the player's right-click menu
-- Comments sorted by Top, Timed or Newest. *Timed* works like youtube.com: comments that mention a moment of the video appear as playback reaches it
-- Comments show animated GIFs, stickers and channel emojis, and replies are drawn as threads, with answers to a reply nested under it. Long comments and channel descriptions are shortened with *Read more* / *Show more*
-- Post comments and replies, and like comments, under videos and in Shorts. This uses a connected browser session: the *Connect to post comments* button in the comments sets one up
-- Keyboard shortcuts for playback, seek, volume, captions, fullscreen, theater, picture-in-picture and the queue. Z changes the aspect ratio and Ctrl+←/→ changes chapters. Playback letter keys also work with the Russian layout.
-- Shortcuts show what they did inside the video, like on youtube.com: a play or pause icon, the seconds skipped, the volume or the new playback speed
-- "Open in external player" with no setup: it uses VLC or mpv if one is installed, otherwise your default video player, and continues from where you were
-- Right-click the video for loop, copy link (optionally at the current time), screenshot and **Stats for nerds**: resolution, codecs, dropped frames, hardware decoding, bitrate, buffer health and connection speed, updated live (also *Shift+I*)
+---
 
-**Saves data**
-- Audio only mode fetches just the audio stream, so podcasts, music and talks use a fraction of the data
-- Pick a lower default quality, and turn off hover previews or seek-bar thumbnails if you're on a metered connection
+## 🥊 The three builds
 
-**Premium features, free**
-- No ads, background play, picture-in-picture, downloads, jump ahead and enhanced bitrate all work without YouTube Premium and without signing in
+| Colour in charts | Build | Video path | Discharge at 1080p60 |
+|:---:|---|---|---|
+| 🟥 | **RustTube Z5** *(this fork, [`f1cb2d7`](https://github.com/XEF2ZQ/RustTube/commit/f1cb2d7))* | decoder → **own DirectComposition layer** → screen | **8.4 W** |
+| 🟦 | **RustTube 1.4.0, original** *(upstream [`e8d2003`](https://github.com/XEF2ZQ/RustTube/commit/e8d2003), same toolchain)* | decoder → copy to RAM → **CPU converts** → upload → GPUI redraws the window | **9.9 W** |
+| ⬛ | **First GPU fork** *([`da6e785`](https://github.com/XEF2ZQ/RustTube/commit/da6e785), [PR #8](https://github.com/amitskr/RustTube/pull/8))* | decoder → GPU texture → **GPUI redraws the whole window every frame** | **16 W or more** |
 
-**Less noise**
-- SponsorBlock with per-category behaviour: skip automatically, ask, only mark it on the seek bar, or ignore. Segments show on the seek bar in their category's colour, and hovering the seek bar names the segment under the pointer
-- Use your own SponsorBlock private ID and see your contribution stats (segments, skips by others, time saved)
-- DeArrow titles and thumbnails, so you see what a video is actually about
-- Return YouTube Dislike counts
-- Hide Shorts, live streams, premieres, members-only videos, watched videos, comments, related videos, description, chapters, channel avatars, view counts and Explore
-- Block channels or keywords from every feed, and bring over the channels you blocked in FreeTube (*Settings → Content filters*)
+> 🟥 and 🟦 run the same app with the same compiler setup; only the video path and the loop-optimisation flags differ ([see below](#-exact-compiler-flags)). ⬛ is the lesson: **keeping frames on the GPU is not enough** if every frame still redraws the whole window.
 
-**Your data stays yours**
-- Subscriptions can live locally. The feed is built by fetching each channel directly, no account needed
-- Sign in with your Google account to get your own Home feed, subscriptions, playlists, likes and subscribe button. RustTube opens youtube.com/activate in your default browser with the sign-in code already filled in, so you only pick your account and allow access. RustTube imports your YouTube watch history and recent searches automatically after sign-in
-- **Local Favorites need no sign-in.** Open a video’s menu, choose **Save to playlist…**, then select **Favorites**. Open **Library → Favorites** to see the videos saved on this device.
-- **YouTube playlists are separate.** Sign in to open your account’s Watch later, Liked videos and any account Favorites playlist from the sidebar. Saving a local favorite does not add it to YouTube.
-- Signed in, a video that asks to confirm you're not a bot, or an age-restricted one, plays through YouTube's TV client as your account. Other videos start through the faster default client, and your views still reach the account. The JavaScript puzzles in YouTube's stream URLs are solved with the scripts from [yt-dlp/ejs](https://github.com/yt-dlp/ejs) in a built-in QuickJS engine, or in [Deno](https://deno.com) or [Node.js](https://nodejs.org) when one is installed, which is a few times faster
-- Videos you watch in RustTube and the positions you stop at go back to your YouTube account through the same sign-in, so other devices resume where you left off. If you prefer, connect a browser session instead under *Settings → General → YouTube watch history*: sign in with a fresh browser profile (Chrome, Edge, Brave or Chromium) that is deleted afterwards, or load a `cookies.txt` file
-- Your YouTube watch history refreshes in the background and when you return to RustTube
-- History, watch later, favourites and playlists are stored in a local SQLite database, and you can pause or clear history at any time
-- Import from YouTube Takeout, NewPipe, FreeTube or OPML. Export to NewPipe JSON, YouTube CSV, OPML or a full backup
+---
 
-**Downloads**
-- Download video or audio in any quality through yt-dlp, with SponsorBlock chapters, from a download manager with progress
-- Pick *MP4 (H.264 + AAC, 1080p)* in the Download menu, or as the default in *Settings → Downloads*, for files that TVs and older players can open
-- Save a transcript as plain text (.txt) or timestamped subtitles (.srt) from the Download menu. A single caption track downloads immediately. If several tracks are available, choose the language; automatically generated tracks are labeled in the picker.
-- Without yt-dlp it falls back to the built-in downloader (360p/720p or audio)
-- yt-dlp and FFmpeg can be fetched from inside the app, on Windows and Linux (*Settings → Downloads*), with a progress bar, so nothing has to be installed by hand
+## 🏁 Results
 
-**Open from the browser**
-- The [Stream Tube userscript](userscript/stream-tube.user.js) adds an *Open in Stream Tube* button to youtube.com (or press Alt+S). The video continues in the app from where you were. Install it with Tampermonkey or Violentmonkey; it can also send every video to the app by itself
-- `streamtube://open?url=<YouTube link>` links open the app, which is set up when you install it (or the first time the portable build runs)
+<p align="center"><img src="docs/z5/charts/1-runtime.svg" width="100%" alt="Estimated playback time on a full battery for the three builds"></p>
+<p align="center"><img src="docs/z5/charts/2-discharge.svg" width="100%" alt="Battery discharge while playing 1080p60 for the three builds"></p>
 
-**Network**
-- A proxy setting (HTTP or SOCKS) that covers browsing, playback, thumbnails, downloads and sign-in
-- On Linux, a choice of Wayland or X11, with an automatic switch to X11 if a Wayland window never shows up (ChromeOS)
-- IPv4-only mode applies to new requests as soon as you change it. You can also choose a playback client (TV, visionOS, Android VR or yt-dlp).
+<details>
+<summary><b>More charts:</b> modelled memory traffic and CPU / GPU time per video frame</summary>
+<br>
+<p align="center"><img src="docs/z5/charts/4-memory-per-frame.svg" width="100%" alt="Modelled DRAM traffic per video frame"></p>
+<p align="center"><img src="docs/z5/charts/5-busy-per-frame.svg" width="100%" alt="Modelled CPU and GPU busy time per video frame"></p>
+</details>
 
-**Looks the way you like**
-- Dark, light or follow system (macOS / Windows / Linux)
-- Seven accent colours used across the app, and the app icon changes colour to match, on the taskbar and on your desktop shortcuts too
-- Interface scaling, density, thumbnail corner style, grid columns, start page, language and region
-- English, Arabic, Azerbaijani, French, German, Japanese, Kazakh, Russian, Spanish (Latin America), Turkish, Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese in *Settings → General → App language*. YouTube has a separate language setting.
-- Smooth page, dialog and menu transitions, and mouse-wheel scrolling that glides instead of jumping
-- Scrollbars you can drag (shown on hover, or always), and pages scroll from the keyboard too: Page Up/Down, Home/End, the arrow keys and Space
-- Optional middle-click autoscroll in Settings → General. Hold the middle button while moving the pointer and release to stop, or middle-click to start and click again to stop.
-- Fits narrow windows like youtube.com: the sidebar shrinks to icons and then opens as a slide-over menu, and Home's category chips scroll sideways with arrow buttons. The sidebar remembers whether you left it open
+**How to read the charts:**
+- The **dashed line** is the original RustTube.
+- The **red bar** is this fork. Its marker compares it with the original.
+- Charts 1 and 2 are **readings**. Charts 4 and 5 are **estimates** from the power model, not hardware counters.
+- The video was **"The F-35 Is absolutely Ridiculous"** (War Thunder gameplay, 1080p, most likely 60 fps), played full width in the watch page on battery. Raw numbers: [`docs/z5/measurements.json`](docs/z5/measurements.json).
 
-**Keeps itself up to date**
-- Checks for new releases at startup and installs them in one click, and can update yt-dlp for you. Every download is checked against its SHA-256 before it is used
+### What changed, and what didn't
 
-## Performance
-
-RustTube versus youtube.com in Microsoft Edge (clean profile, no extensions) on
-the same PC, playing the same video. Numbers are the working set of
-every process involved, after browsing a few pages.
-
-| | youtube.com in Edge | RustTube |
+| 🟢 **Less work per video frame** | 🔴 **Costs that stay** | ⚪ **Unchanged** |
 |---|---|---|
-| Processes | 11–12 | 1 |
-| RAM, idle on Home | 1,073 MB | **~405 MB** |
-| RAM, playing a video | 1,203 MB | **~565 MB** |
+| The UI is **not redrawn** for video frames (before: whole watch page laid out and drawn, 60 times a second) | The **video decoder** (AMD VCN) still decodes every frame | Every feature: captions, ambient glow, aspect crop, seek, fullscreen, mini player |
+| **One** bilinear GPU pass per frame instead of mpv's multi-pass high-quality scaling | The **display panel** and its backlight (the biggest single consumer) | **PiP, the Shorts page and hover previews** keep the previous image path |
+| **No hand-off between two GPU devices** (no keyed mutex, no forced flushes) | Network, audio, Wi-Fi | **macOS and Linux**: no change at all |
+| The video picture is never larger than its size on screen | | **Software fallback** if the GPU path fails |
 
-RustTube uses less than half the RAM of the browser, and it stays flat as you
-browse: thumbnails are kept at the size they're drawn and the ones you've scrolled
-past are freed. While playing, part of the memory is a read-ahead buffer that keeps
-seeking instant. Turn on *Settings → Player → Hardware decoding* to decode video on
-the GPU like the browser does. Results depend on the video, resolution and hardware.
-## Screenshots
+---
 
-<table>
-  <tr>
-    <td><img src="docs/screenshots/live.png" alt="Live stream with live chat"></td>
-    <td><img src="docs/screenshots/search.png" alt="Search results"></td>
-  </tr>
-  <tr>
-    <td align="center">Live streams with chat</td>
-    <td align="center">Search</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/settings.png" alt="General settings"></td>
-    <td><img src="docs/screenshots/sponsorblock.png" alt="SponsorBlock settings"></td>
-  </tr>
-  <tr>
-    <td align="center">Settings</td>
-    <td align="center">SponsorBlock and DeArrow</td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/screenshots/stats.png" alt="Stats for nerds" width="60%"><br>Stats for nerds</td>
-  </tr>
-</table>
+## 🎬 How the video layer works
 
-## Install
+Think of the window as **two transparent sheets stacked on top of each other**, which Windows' compositor (DWM) lays over the desktop:
 
-Get the latest build from the [Releases page](https://github.com/amitskr/RustTube/releases).
-If something doesn't work, please [open an issue](https://github.com/amitskr/RustTube/issues).
-
-**macOS (Apple Silicon & Intel)**:
-1. Download `RustTube-<version>-macos.dmg`.
-2. Open the DMG and drag `RustTube.app` to your Applications folder.
-   *(Alternatively, download and unpack `RustTube-<version>-macos.tar.gz`).*
-3. Install `libmpv` (required for video decoding and audio playback) via [Homebrew](https://brew.sh):
-   ```sh
-   brew install mpv
-   ```
-4. *(Optional, for high-res downloads)*:
-   ```sh
-   brew install yt-dlp ffmpeg
-   ```
-
-**Windows 10/11 (64-bit)**: run `RustTube-<version>-setup.exe`. It installs for
-your user only, so no administrator prompt, and the app updates itself when a new
-release comes out (*Settings → About*).
-To run it without installing, choose *Extract All* on
-`RustTube-<version>-windows-x64.zip`, then open `rusttube.exe` in the extracted
-folder with `libmpv-2.dll` beside it. It doesn't need the Visual C++ runtime.
-After you extract a build with portable update support, use *Settings → About*
-for future updates. RustTube replaces the app files in that folder and
-restarts with the same settings and history.
-To keep settings, history and subscriptions in that folder too (for a USB drive,
-or moving between computers), put an empty `portable.txt` next to `streamtube.exe`:
-everything is then stored in a `Data` folder beside it instead of `%APPDATA%`.
-Older PCs whose graphics driver has no Vulkan support (for example Intel HD 4000)
-work too: the app carries its own Vulkan loader for libmpv and uses it only when
-Windows doesn't have one.
-
-**Debian, Ubuntu, Mint**: install the `.deb`. This also installs libmpv:
-
-```sh
-sudo apt install ./rusttube_1.4.0_amd64.deb
+```
+ BEFORE (both earlier builds)                  AFTER (this fork, Chromium's model)
+ ─────────────────────────────                 ───────────────────────────────────
+ new video frame                                new video frame
+   └─► GPUI rebuilds the whole watch page         └─► mpv draws it straight into the
+       (layout, text, thumbnails, controls)           VIDEO LAYER's swap chain, once
+   └─► GPUI redraws the 2560×1600 window           └─► Present()  ── done
+   └─► DWM composites the whole window
+                                                ┌──────────────── window ─────────────────┐
+ 60 times a second, even when nothing           │  UI layer (GPUI)   ┌── hole ──┐          │
+ but the video moved.                           │  redrawn only when │ (transp.)│          │
+                                                │  the UI changes    └──────────┘          │
+                                                │  video layer  ─────► shows through hole  │
+                                                └──────────────────────────────────────────┘
 ```
 
-**Fedora, openSUSE**: install the `.rpm`:
+**Step by step, in the order the code runs:**
 
-```sh
-sudo dnf install ./rusttube-1.4.0.x86_64.rpm
-```
+1. **The player view asks for a layer.** `src/player/view.rs` gets the window's DirectComposition tree from GPUI and passes the player's on-screen rectangle to `Mpv::set_layer`.
+2. **The layer is a visual below the UI.** [`src/player/mpv/layer.rs`](src/player/mpv/layer.rs) puts a **container visual** under GPUI's UI visual. The container clips to the player, an offset visual positions the picture, and a scale transform stretches the swap chain to its size on screen.
+3. **The swap chain uses Chromium's settings.** [`src/player/mpv/d3d11.rs`](src/player/mpv/d3d11.rs) (`render_layer`) creates a BGRA swap chain with `FLIP_SEQUENTIAL`, **2 buffers**, `ALPHA_MODE_IGNORE` and `FULLSCREEN_VIDEO`. That flag tells DWM the chain is video, so it can be moved to a hardware overlay plane.
+4. **mpv draws straight into the swap chain.** The hardware decoder (`d3d11va`) feeds mpv's renderer, which writes the frame into the swap chain's back buffer in **one bilinear pass** (`GPU_FAST_OPTIONS` in [`src/player/mpv.rs`](src/player/mpv.rs)). Then `Present(1, 0)`. The UI thread is **not woken** unless the picture first appears, changes size, or an analysis sample is due.
+5. **The UI cuts a hole.** GPUI's window swap chain uses premultiplied alpha. `Window::paint_video_hole` (patched GPUI) draws the player rectangle with an **erase blend**, `destination × (1 − coverage)`, so those pixels become transparent and the video layer shows through. Controls, captions and menus painted later cover it as usual.
+6. **Seeks don't flash.** After a seek, mpv may re-render the old picture. `set_hold_picture` keeps that re-render off the screen until the new picture arrives.
 
-**Any Linux (x86_64), nothing to install**: download the AppImage, make it executable
-and run it. libmpv is inside, so video plays without installing anything else:
+**Why this saves power:**
+- The expensive part was never moving pixels. It was **redrawing the whole application 60 times a second**.
+- Each redraw is CPU work (layout, text, building the scene) plus a full-window GPU pass.
+- Together they kept the processor from reaching its **deep sleep states** between frames.
+- Now a frame costs one small GPU pass and one present, and the chip sleeps for most of each 16.7 ms frame.
 
-```sh
-chmod +x RustTube-1.4.0-x86_64.AppImage
-./RustTube-1.4.0-x86_64.AppImage
-```
+Full design notes: [`docs/windows-video-layer-power-model.md`](docs/windows-video-layer-power-model.md) (the model) and [`docs/windows-gpu-playback.md`](docs/windows-gpu-playback.md) (the GPU path and its fallbacks).
 
-**Other Linux (x86_64), installed for your user**: unpack `RustTube-<version>-linux-x86_64.tar.gz` and run
-`./install.sh`. It puts the app in `~/.local/bin` and adds a menu entry.
-Video plays through libmpv, so install it if you don't have it:
+---
 
-```sh
-sudo apt install libmpv2      # Debian 12+, Ubuntu 24.04+ (Ubuntu 22.04: libmpv1)
-sudo dnf install mpv-libs     # Fedora
-sudo pacman -S mpv            # Arch
-```
+## 🧮 The power model against reality
 
-Downloads above 360p need yt-dlp and FFmpeg. The app offers to fetch both the first
-time you need them, on Windows, macOS and Linux, or get them any time from *Settings → Downloads*.
-You can also install them with your package manager instead.
+Before anyone measured, I wrote a power model of each video path ([`docs/windows-video-layer-power-model.md`](docs/windows-video-layer-power-model.md)). For every stage it adds up four costs per frame: **memory traffic, GPU busy time, CPU busy time and wake-ups**. It also adds a penalty for the time those bursts keep the chip out of deep sleep.
 
-### Verifying a download
+<p align="center"><img src="docs/z5/charts/3-model-vs-measured.svg" width="100%" alt="Power model prediction against the measured readings"></p>
 
-Every file on a release is built by the public [Release workflow](.github/workflows/release.yml)
-on GitHub's runners. Each release lists the files' SHA-256 checksums in `SHA256SUMS.txt`,
-and each file has a signed build provenance attestation that ties it to the workflow
-run that built it. With the [GitHub CLI](https://cli.github.com):
+| | 🔮 **Model** (60 fps) | 📏 **Measured** |
+|---|---|---|
+| **Layer vs first GPU fork** | −4.9 W | **−7.6 W** or more |
+| **Layer vs original** | −4.4 W | **−1.5 W** |
+| **First GPU fork vs original** | +0.5 W | **+6.1 W** or more |
 
-```sh
-gh attestation verify RustTube-1.4.0-macos.dmg --repo amitskr/RustTube
-```
+**What the model got right:** the ranking. The layer is cheapest and the first GPU fork the most expensive. The reason is right too: per-frame UI redraws dominate.
 
-Check a download against those before running it. The in-app updater also checks
-the installer's SHA-256 before running it.
+**What it got wrong (hypotheses, not measured):**
+- **It underrated mpv's default GPU renderer.** The first GPU fork ran mpv's high-quality settings: lanczos scaling, 16-bit intermediate buffers, dithering. At 60 fps that keeps the Radeon 890M's 3D engine at high clocks, and on top of that the two GPU devices waited on each other every frame. The model priced this work by bytes moved, not by the clock and voltage it forces.
+- **It overrated the original software path.** The original converts frames on the CPU with fast bilinear code that the compiler vectorizes for AVX-512. That is cheaper than the 7 ms per frame I assumed, so the original had less to lose.
+- **Single readings.** Brightness, refresh rate and background activity were not pinned, so part of any difference can be noise.
 
-## Stream Tube for Android
+---
 
-The `Android/StreamTube-Android/` directory contains the native Android app (version `1.2.0`, Android 8.0+ / API 26+), built with **Kotlin**, **Jetpack Compose (Material 3 + Material You)**, **Media3 (ExoPlayer)**, **Room**, and **NewPipeExtractor**. Download the signed **`StreamTube-Android-1.2.0.apk`** from the [Releases](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases) page.
+## 💻 Exact hardware
 
-<p align="center">
-  <img src="docs/screenshots/android.png" alt="Stream Tube Android — Watch Player" width="260" />
-  <img src="docs/screenshots/android-comments.png" alt="Stream Tube Android — Comments" width="260" />
-  <img src="docs/screenshots/android-channel.png" alt="Stream Tube Android — Channel & Mini-Player" width="260" />
-</p>
+| Part | Exactly |
+|---|---|
+| **Laptop** | ASUS ROG Zephyrus G16 **GA605WI**, BIOS **GA605WI.316** (2025-07-24) |
+| **CPU** | AMD **Ryzen AI 9 HX 370**: 12 cores (4 Zen 5 + 8 Zen 5c), 24 threads, AVX-512 on a 256-bit datapath |
+| **GPU used** | AMD **Radeon 890M** (RDNA 3.5, integrated), driver **32.0.13022.1001**. It decodes video (VCN) and draws everything |
+| **Second GPU** | NVIDIA GeForce RTX 4070 Laptop: **off** (Eco GPU mode) during the readings |
+| **Memory** | **32 GB LPDDR5X-7500** (Micron MT62F2G32D4DS-026 WT) |
+| **Display** | 2560×1600 internal panel, up to 240 Hz (refresh rate during the readings not recorded) |
+| **Battery** | **74.68 Wh** full-charge capacity at the time of the readings |
+| **OS** | Windows 11 Home, build **26300** |
+| **Video stack** | libmpv **v0.42.0-38-gbcde6b93c** (Direct3D 11 render API), hardware decoding `d3d11va` |
 
-**Android features**
-- **A Home that follows you**: built from what you watch and search for (in the app and, when signed in, on your Google account), mixed with your account's own recommendations and new uploads from your subscriptions. Pull to refresh for a fresh pick, and it keeps loading as you scroll
-- **Live chat**: read a stream's Top chat or every message as it arrives, and chat when signed in
-- **A player like YouTube's**: autoplay switch and captions button at the top, end screen cards, an "Up next" countdown, like / dislike / comments / save / share under the fullscreen seek bar, chapters and comments beside the video, and swipe up in fullscreen for more videos
-- **Account sync**: signing in brings in your subscriptions, watch history and search history; pull down on the **You** tab to sync again
-- **Navigation like YouTube's**: tap the current tab to jump to the top (again to refresh), tap it from a sub-page to go back to its main page; swipe the comments, description, chapters and queue panels down to close them
-- **Ad-free playback**: DASH/HLS/progressive streams up to 4K, codec selection (AV1, VP9, H.264), audio-only mode, playback speed (with per-channel memory), chapters, seek-bar preview thumbnails, customizable captions, and `FLAG_KEEP_SCREEN_ON` during video, mini-player, and PiP playback
-- **Smooth mini-player, PiP & background controls**: draggable YouTube-style mini-player, Picture-in-Picture with source-rect transitions, lock-screen / system-tray `MediaSessionService` controls, and automatic video-track suspension in the background to save battery
-- **Gestures**: double-tap to seek, press-and-hold for 2x speed, swipe for brightness/volume, and swipe down to exit fullscreen
-- **Shorts**: dedicated vertical Shorts player with interactive seekbar, hold-for-2x speed, half-to-full comments sheet, clickable channel navigation, and auto-advance
-- **Comments**: sort by **Top**, **Timed**, or **Newest**, expandable reply threads, and a **Reply** option in the comment menu
-- **SponsorBlock, Return YouTube Dislike & DeArrow**: full per-category SponsorBlock skipping, RYD dislike counts, and DeArrow community titles/thumbnails
-- **Offline downloads**: background downloads via WorkManager (MP4 or M4A audio) to app storage or `Download/Stream Tube`
-- **Your data stays local**: Room SQLite database for subscriptions, watch history, search history, and playlists; import/export via Google Takeout CSV, NewPipe JSON, FreeTube, OPML, or full JSON backup
-- **Privacy, security & in-app updater**: HTTPS-only (`usesCleartextTraffic="false"` with system CA trust only), optional IPv4-only / HTTP / SOCKS5 proxy, Android Keystore-backed token storage, and an **in-app APK updater** that checks GitHub Releases on startup (or manually in *Settings → About*), verifies SHA-256 checksums, launches Android's native installer, and optionally deletes the downloaded APK afterwards
+---
 
-## Building
+## 🔧 Exact compiler flags
 
-You need:
+| Layer | Setting |
+|---|---|
+| **Rust** | **1.100.0** (`0ef1bc386`, LLVM 23.1.5), target **`x86_64-pc-windows-gnullvm`** (LLVM/MinGW ABI, not MSVC) |
+| **CPU target** | `-C target-cpu=znver5` for all Rust code. LLVM's own `znver5` vector width is kept |
+| **Optimisation** | Cargo release profile: `opt-level = 3`, `lto = "thin"`, `codegen-units = 8` |
+| **Turned off** | `-C no-vectorize-loops` for Rust and `-fno-vectorize` for C. **No Polly** (`-mllvm -polly`) and **no `-funroll-loops`**: the original 9.9 W and first-fork 16 W builds still had all three. The SLP vectorizer (straight-line code) stays on |
+| **Linker** | rustc → **MSYS2 CLANG64 clang 22.1.2** as the driver → **LLVM lld 23.0.0** (`--ld-path`) |
+| **C / C++ deps** | **clang 23.0.0** (`acf9eede`) with `--target=x86_64-w64-windows-gnu --sysroot=<msys64>/clang64 -march=znver5 -O3 -flto=thin -fno-vectorize` (QuickJS, through `rquickjs-sys`) |
+| **Shaders** | GPUI's HLSL compiled with the Windows SDK **fxc 10.0.28000.0** |
+| **Patched dependency** | `rquickjs-sys 0.14.0` has no `gnullvm` bindings and passes MSVC-only `CFLAGS`. The build script uses its GNU bindings (same ABI) and gives clang its own flags |
+| **Result** | `rusttube.exe` **52,328,960 bytes**, imports **only Windows system DLLs**, **118,742** AVX-512 (`zmm`) instructions (148,332 with loop vectorization on). SHA-256 of the measured build (with `-Local`): `B8E0BB5F…E51324D8` |
 
-- **Rust 1.92 or newer** (some dependencies need it). Get it from [rustup.rs](https://rustup.rs).
-- **libmpv**:
-  - macOS: `brew install mpv`
-  - Windows: download a `mpv-dev-x86_64` archive from [shinchiro's mpv builds](https://github.com/shinchiro/mpv-winbuild-cmake/releases) and put `libmpv-2.dll` in `third_party/mpv/`.
-  - Linux: install `libmpv2` / `mpv-libs`.
-- **yt-dlp** (optional, recommended) — on your `PATH`, or point to it in
-  *Settings → Backend & network*. It's used for downloads and as a fallback when
-  the built-in extractor can't get a stream.
-
-Then:
-
-```sh
-# Clone your fork
-git clone https://github.com/amitskr/RustTube.git
-cd RustTube
-
-# Build the release binary
-cargo build --release
-```
-
-**macOS app bundle & DMG**:
-```sh
-# Bundle RustTube.app and build RustTube-<version>-macos.dmg:
-./packaging/macos/bundle.sh release
-```
-
-The executable ends up at `target/release/rusttube` (or `target\release\rusttube.exe` on Windows).
-
-To build the Windows installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
+<details>
+<summary><b>The exact environment</b> (what <code>tools/windows/build-z5.ps1</code> sets)</summary>
 
 ```powershell
-ISCC.exe /DAppVersion=1.4.0 installer\rusttube.iss
+$env:RUSTUP_TOOLCHAIN = '1.100.0-x86_64-pc-windows-gnullvm'
+$env:CARGO_PROFILE_RELEASE_OPT_LEVEL     = '3'
+$env:CARGO_PROFILE_RELEASE_LTO           = 'thin'
+$env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '8'
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER   = 'C:\msys64\clang64\bin\clang.exe'
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS =
+    '-Ctarget-cpu=znver5 -Cno-vectorize-loops -Clink-arg=--ld-path=C:/llvm-install/bin/ld.lld.exe'
+$env:CC  = 'C:\llvm-install\bin\clang.exe'    # clang 23.0.0
+$env:CXX = 'C:\llvm-install\bin\clang++.exe'
+$env:AR  = 'C:\llvm-install\bin\llvm-ar.exe'
+$env:CFLAGS = '--target=x86_64-w64-windows-gnu --sysroot=C:/msys64/clang64 ' +
+              '-resource-dir=C:/msys64/clang64/lib/clang/22 -march=znver5 -O3 -flto=thin -fno-vectorize'
+$env:CXXFLAGS = $env:CFLAGS
+$env:GPUI_FXC_PATH = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.28000.0\x64\fxc.exe'
+cargo build --release --target x86_64-pc-windows-gnullvm --bin rusttube -j 12 `
+    --config "patch.crates-io.rquickjs-sys.path='target/z5/rquickjs-sys'"
+```
+</details>
+
+### 🧩 The machine-specific patch
+
+[`tools/windows/z5-local.patch`](tools/windows/z5-local.patch) holds three changes that only make sense on this laptop. The measured build includes them (`build-z5.ps1 -Local`):
+
+| Change | Why |
+|---|---|
+| mpv `d3d11-adapter = "AMD Radeon(TM) 890M Graphics"` | Keeps the RTX 4070 asleep if the software fallback ever runs |
+| mpv `config = no`, `load-scripts = no` | Ignores any `mpv.conf` or scripts on the machine, so nothing else changes the measured path |
+| `libmpv-2.dll` only from the app folder | Never picks up another libmpv from `PATH` |
+
+---
+
+## 🔁 Reproduce
+
+**You need:**
+- Windows 11 x64
+- the Rust toolchain: `rustup toolchain install 1.100.0-x86_64-pc-windows-gnullvm --profile minimal`
+- MSYS2 with the **CLANG64** environment
+- an LLVM 23 build with clang and lld
+- the Windows SDK (for `fxc.exe`)
+- `libmpv-2.dll` 0.42 or newer in `third_party/mpv/`
+
+```powershell
+.\tools\windows\build-z5.ps1 -Local             # the measured build; drop -Local for portable code
+copy third_party\mpv\libmpv-2.dll target\x86_64-pc-windows-gnullvm\release\
+python tools\make_z5_charts.py                   # charts from docs/z5/measurements.json
+cargo test --release                             # unit tests (any toolchain)
 ```
 
-It lands in `dist\`. On Linux, install the packages listed in
-[`.github/workflows/linux.yml`](.github/workflows/linux.yml) and run `cargo build --release`.
+The GPU tests are ignored by default. They need red test clips and real hardware; [`docs/windows-gpu-playback.md`](docs/windows-gpu-playback.md) explains how to make the clips.
 
-## Where things are stored
-
-Settings, history and subscriptions go in:
-- macOS: `~/Library/Application Support/RustTube/` (`rusttube.db` and `settings.json`)
-- Windows: `%APPDATA%\RustTube\` (`rusttube.db` and `settings.json`)
-- Linux: `~/.local/share/RustTube/` (`rusttube.db` and `settings.json`)
-
-Settings (content filters, SponsorBlock choices and everything else) are kept in `settings.json` in the
-same folder, so they survive updates and signing out. If the database is ever
-damaged, it is rebuilt from what can still be read at the next start, and the
-damaged file is kept beside it. Set `RUSTTUBE_DATA_DIR` (or `STREAMTUBE_DATA_DIR`) to keep everything
-somewhere else. On Windows, a `portable.txt` next to `rusttube.exe` keeps it all
-in a `Data` folder beside the app instead (`RUSTTUBE_DATA_DIR` / `STREAMTUBE_DATA_DIR` wins if both are set).
-If you used the app previously as StreamTube or Ferrotube, your data is migrated
-over automatically on first launch.
-
-## Project layout
-
-```
-src/
-  api/       Innertube client, stream extraction, sign-in, SponsorBlock/DeArrow/RYD
-  player/    libmpv binding, playback controller, player UI, local stream proxy
-  ui/        app shell, pages (home, watch, shorts, settings, ...), cards, PiP window
-  i18n/      interface translations, one JSON file per language in locales/
-  feed.rs    local subscription feed
-  import.rs  Takeout / NewPipe / FreeTube / OPML import
-  store.rs   SQLite storage
+```powershell
+$env:RUSTTUBE_D3D11_TEST_CLIPS = "C:\clips\h264.mp4;C:\clips\vp9.webm;C:\clips\av1.mp4"
+cargo test --release native_decode_video_layer -- --ignored --nocapture
+cargo test --release native_decode_shared_texture -- --ignored --nocapture
 ```
 
-## Known issues
+`native_decode_video_layer` creates a real window with a DirectComposition tree and checks five things:
+- each codec decodes natively (`d3d11va`)
+- the frame lands in the layer's swap chain, with the right colour
+- the swap chain resizes
+- a held picture is not presented
+- turning the layer off falls back to GPUI images
 
-- YouTube sometimes answers with "Sign in to confirm you're not a bot". Signing in
-  inside the app avoids it; otherwise updating yt-dlp usually fixes it.
-- Supported across macOS (Apple Silicon & Intel), Windows 10/11 (x64), and Linux (x86_64).
+---
 
-## Contributing
+## ⚠️ Limitations
 
-Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build,
-what makes a PR easy to merge, and what won't be accepted.
+- **One laptop, one video, one reading per build.** The readings are Windows battery discharge read by hand, not a pre-registered benchmark like [Thorium Z5](https://github.com/XEF2ZQ/thorium-z5)'s. Treat **−15 %** as "clearly lower", not as a precise number.
+- **The 16 W reading** was reported as "16 W or more", so the −48 % is a lower bound.
+- **Two variables changed at once against the original:** the video path **and** the loop flags (Polly, `-funroll-loops` and loop vectorization were removed). Their separate effects were not measured.
+- **Runtime hours are estimates** (capacity ÷ discharge), not a measured rundown.
+- **Overlay promotion is not verified.** The swap chain asks for a hardware overlay plane (`FULLSCREEN_VIDEO`), but whether DWM granted one during the readings was not checked.
+- **Windows only.** PiP, the Shorts page and hover previews still use the image path. macOS and Linux are untouched.
+- **No binaries are distributed.** The flags target one CPU (`znver5`); the build crashes on CPUs without AVX-512.
 
-## Credits
+---
 
-RustTube is a fork of [Stream-Tube-Desktop](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop) and leans on a lot of other people's work:
-[mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp),
-[SponsorBlock](https://sponsor.ajay.app), [DeArrow](https://dearrow.ajay.app),
-[Return YouTube Dislike](https://returnyoutubedislike.com),
-[GPUI](https://www.gpui.rs), [FFmpeg](https://ffmpeg.org) and the annotation archive saved by
-[Archive Team](https://wiki.archiveteam.org/index.php/YouTube/Annotations).
+## 📁 Repository map
 
-Thanks also to everyone who has sent fixes and features; each release's notes name
-who did what, and the full list is on the [contributors page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/graphs/contributors).
+This fork adds or changes only these files. Everything else is [upstream RustTube](https://github.com/amitskr/RustTube).
 
-It's an independent project and isn't affiliated with or endorsed by YouTube or Google.
+```
+src/player/mpv/layer.rs           the DirectComposition video layer (new)
+src/player/mpv/d3d11.rs           D3D11 renderer: shared textures, layer swap chain, GPU tests
+src/player/mpv.rs                 render thread: layer vs image path, held pictures, fast GPU options
+src/player/controller.rs          no UI redraw for layer frames
+src/player/view.rs                layer placement and the hole in the UI
+vendor/gpui-pre/                  DirectCompositionHost, Window::paint_video_hole, GPU-backed images
+vendor/gpui-pre-windows/          root visual under the UI, erase blend, shared-texture drawing
+docs/windows-video-layer-power-model.md   the power model (written before the readings)
+docs/windows-gpu-playback.md      GPU playback design, fallbacks and the hardware test
+docs/z5/                          measurements.json and the charts
+docs/RUSTTUBE.md                  the original RustTube README: features, install, settings
+tools/windows/build-z5.ps1        the exact build
+tools/windows/z5-local.patch      the three machine-specific changes
+tools/make_z5_charts.py           charts in the Thorium Z5 house style
+```
 
-## License
+**What RustTube itself does** (SponsorBlock, DeArrow, Return YouTube Dislike, downloads, live streams and more) is described in [`docs/RUSTTUBE.md`](docs/RUSTTUBE.md).
 
-[MIT](LICENSE)
+---
+
+<div align="center">
+
+**Built on [RustTube](https://github.com/amitskr/RustTube) by Amit Sarkar, itself a fork of [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop) by Avaneesh Inamdar.**<br>
+Video presentation follows Chromium's <code>SwapChainPresenter</code> / <code>DCLayerTree</code>, as used by [Thorium](https://github.com/Alex313031/thorium). Not affiliated with YouTube, Google, AMD or ASUS.<br>
+<sub>MIT licence, like upstream (<a href="LICENSE">LICENSE</a>). Chart style from <a href="https://github.com/XEF2ZQ/thorium-z5">Thorium Z5</a>.</sub>
+
+</div>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="303" viewBox="0 0 960 303">
+<rect width="960" height="303" fill="#ffffff"/>
+<rect x="0.5" y="0.5" width="959" height="302" fill="none" stroke="#c8c8c8"/>
+<text x="480.0" y="36.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="21" fill="#262626" text-anchor="middle" font-weight="normal" >Playback time on a full battery</text>
+<text x="480.0" y="60.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >1080p60 YouTube video · 74.68 Wh full-charge capacity ÷ measured discharge · longer is better</text>
+<line x1="220.0" y1="84" x2="220.0" y2="157" stroke="#dcdcdc"/>
+<text x="220.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >0.0 h</text>
+<line x1="279.0" y1="84" x2="279.0" y2="157" stroke="#dcdcdc"/>
+<text x="279.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >1.0 h</text>
+<line x1="338.0" y1="84" x2="338.0" y2="157" stroke="#dcdcdc"/>
+<text x="338.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >2.0 h</text>
+<line x1="397.0" y1="84" x2="397.0" y2="157" stroke="#dcdcdc"/>
+<text x="397.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >3.0 h</text>
+<line x1="456.0" y1="84" x2="456.0" y2="157" stroke="#dcdcdc"/>
+<text x="456.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >4.0 h</text>
+<line x1="515.0" y1="84" x2="515.0" y2="157" stroke="#dcdcdc"/>
+<text x="515.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >5.0 h</text>
+<line x1="574.0" y1="84" x2="574.0" y2="157" stroke="#dcdcdc"/>
+<text x="574.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >6.0 h</text>
+<line x1="633.0" y1="84" x2="633.0" y2="157" stroke="#dcdcdc"/>
+<text x="633.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >7.0 h</text>
+<line x1="692.0" y1="84" x2="692.0" y2="157" stroke="#dcdcdc"/>
+<text x="692.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >8.0 h</text>
+<line x1="751.0" y1="84" x2="751.0" y2="157" stroke="#dcdcdc"/>
+<text x="751.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >9.0 h</text>
+<line x1="810.0" y1="84" x2="810.0" y2="157" stroke="#dcdcdc"/>
+<text x="810.0" y="173.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >10.0 h</text>
+<text x="208.0" y="116.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Estimated runtime</text>
+<text x="208.0" y="130.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >hours of 1080p60 playback</text>
+<rect x="220" y="92" width="524.5" height="15" fill="#C0504D"/>
+<text x="749.5" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >8.9 h</text>
+<text x="793.5" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#1e7b34" text-anchor="start" font-weight="600" >▲ 18% better than original</text>
+<rect x="220" y="109" width="445.1" height="15" fill="#4F81BD"/>
+<text x="670.1" y="120.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >7.5 h</text>
+<rect x="220" y="126" width="275.4" height="15" fill="#1a1a1a"/>
+<text x="500.4" y="137.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >4.7 h</text>
+<line x1="220" y1="84" x2="220" y2="157" stroke="#8a8a8a"/>
+<line x1="665.1" y1="84" x2="665.1" y2="157" stroke="#4d4d4d" stroke-dasharray="4 3"/>
+<rect x="220" y="187" width="12" height="12" fill="#C0504D"/>
+<text x="240.0" y="197.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube Z5 · DirectComposition video layer (this fork)</text>
+<rect x="220" y="209" width="12" height="12" fill="#4F81BD"/>
+<text x="240.0" y="219.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube 1.4.0 · original software rendering, same toolchain</text>
+<rect x="220" y="231" width="12" height="12" fill="#1a1a1a"/>
+<text x="240.0" y="241.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >First GPU fork · shared texture redrawn by GPUI every frame</text>
+<text x="480.0" y="289.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Estimate from one discharge reading per build · dashed line = original RustTube · not a measured rundown</text>
+</svg>
