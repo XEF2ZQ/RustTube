@@ -772,8 +772,9 @@ pub struct PaintSurface {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
     // Stream Tube patch: retain GPU pictures through cached scenes.
+    /// `None` erases the area to transparent for a layer beneath the window.
     #[cfg(windows)]
-    pub image: std::sync::Arc<crate::D3D11Image>,
+    pub image: Option<std::sync::Arc<crate::D3D11Image>>,
     #[cfg(windows)]
     pub sprite: PolychromeSprite,
 }

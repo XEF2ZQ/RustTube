@@ -1406,6 +1406,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn set_client_inset(&self, _inset: Pixels) {}
     fn set_client_corner_radii(&self, _radii: Corners<Pixels>) {}
     fn gpu_specs(&self) -> Option<GpuSpecs>;
+    /// Stream Tube patch: the window's DirectComposition tree, if it has one.
+    #[cfg(windows)]
+    fn direct_composition(&self) -> Option<crate::DirectCompositionHost> {
+        None
+    }
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>);
 

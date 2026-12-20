@@ -98,6 +98,10 @@ struct DirectXGlobalElements {
     global_params_buffer: Option<ID3D11Buffer>,
     batch_params_buffer: Option<ID3D11Buffer>,
     sampler: Option<ID3D11SamplerState>,
+    // Stream Tube patch: a white texel and a dst*(1-a) blend erase the UI
+    // where a DirectComposition layer beneath the window shows through.
+    hole_view: Option<ID3D11ShaderResourceView>,
+    erase_blend_state: ID3D11BlendState,
 }
 
 struct Annotation<'a>(&'a ID3DUserDefinedAnnotation);
@@ -118,6 +122,9 @@ impl Drop for Annotation<'_> {
 struct DirectComposition {
     comp_device: IDCompositionDevice,
     comp_target: IDCompositionTarget,
+    // Stream Tube patch: the root holds content layers (video) beneath
+    // `comp_visual`, the UI swap chain.
+    comp_root: IDCompositionVisual,
     comp_visual: IDCompositionVisual,
 }
 
@@ -199,6 +206,10 @@ impl DirectXRenderer {
 
     pub(crate) fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
         self.atlas.clone()
+    }
+
+    pub(crate) fn direct_composition_host(&self) -> Option<DirectCompositionHost> {
+        self.direct_composition.as_ref().map(DirectComposition::host)
     }
 
     fn pre_draw(&self, clear_color: &[f32; 4]) -> Result<()> {
@@ -825,16 +836,33 @@ impl DirectXRenderer {
     fn draw_surfaces(&mut self, surfaces: &[PaintSurface], start: usize) -> Result<()> {
         let devices = self.devices.as_ref().context("devices missing")?;
         for (index, surface) in surfaces.iter().enumerate() {
+            let Some(image) = &surface.image else {
+                // A hole for a layer beneath the window: dst * (1 - coverage).
+                self.pipelines.poly_sprites.draw_range_with_texture_and_blend(
+                    &devices.device_context,
+                    &[self.globals.hole_view.clone()],
+                    self.globals.batch_params_buffer.as_ref().context("batch params buffer missing")?,
+                    slice::from_ref(&self.globals.sampler),
+                    (start + index) as u32,
+                    1,
+                    &self.globals.erase_blend_state,
+                )?;
+                unsafe {
+                    devices.device_context.VSSetShaderResources(0, Some(&[None]));
+                    devices.device_context.PSSetShaderResources(0, Some(&[None]));
+                }
+                continue;
+            };
             // After a device reset, stale scenes can still refer to the old device.
-            if surface.image.device != devices.device {
+            if image.device != devices.device {
                 continue;
             }
-            let Some(_guard) = D3D11TextureGuard::acquire(&surface.image.mutex, 5)? else {
+            let Some(_guard) = D3D11TextureGuard::acquire(&image.mutex, 5)? else {
                 continue;
             };
             let result = self.pipelines.poly_sprites.draw_range_with_texture(
                 &devices.device_context,
-                &[Some(surface.image.view.clone())],
+                &[Some(image.view.clone())],
                 self.globals.batch_params_buffer.as_ref().context("batch params buffer missing")?,
                 slice::from_ref(&self.globals.sampler),
                 (start + index) as u32,
@@ -1047,10 +1075,13 @@ impl DirectComposition {
         let comp_device = get_comp_device(dxgi_device)?;
         let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, false) }?;
         let comp_visual = unsafe { comp_device.CreateVisual() }?;
+        let comp_root = unsafe { comp_device.CreateVisual() }?;
+        unsafe { comp_root.AddVisual(&comp_visual, true, None::<&IDCompositionVisual>) }?;
 
         Ok(Self {
             comp_device,
             comp_target,
+            comp_root,
             comp_visual,
         })
     }
@@ -1058,10 +1089,18 @@ impl DirectComposition {
     pub fn set_swap_chain(&self, swap_chain: &IDXGISwapChain1) -> Result<()> {
         unsafe {
             self.comp_visual.SetContent(swap_chain)?;
-            self.comp_target.SetRoot(&self.comp_visual)?;
+            self.comp_target.SetRoot(&self.comp_root)?;
             self.comp_device.Commit()?;
         }
         Ok(())
+    }
+
+    fn host(&self) -> DirectCompositionHost {
+        DirectCompositionHost {
+            device: self.comp_device.clone(),
+            root: self.comp_root.clone(),
+            content: self.comp_visual.clone(),
+        }
     }
 }
 
@@ -1088,10 +1127,51 @@ impl DirectXGlobalElements {
             output
         };
 
+        let hole_view = unsafe {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: 1,
+                Height: 1,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_IMMUTABLE,
+                BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+                ..Default::default()
+            };
+            let white = [255u8; 4];
+            let data = D3D11_SUBRESOURCE_DATA {
+                pSysMem: white.as_ptr().cast(),
+                SysMemPitch: 4,
+                SysMemSlicePitch: 0,
+            };
+            let mut texture = None;
+            device.CreateTexture2D(&desc, Some(&data), Some(&mut texture))?;
+            let mut view = None;
+            device.CreateShaderResourceView(&texture.context("hole texture missing")?, None, Some(&mut view))?;
+            view
+        };
+        let erase_blend_state = unsafe {
+            let mut desc = D3D11_BLEND_DESC::default();
+            desc.RenderTarget[0].BlendEnable = true.into();
+            desc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+            desc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+            desc.RenderTarget[0].SrcBlend = D3D11_BLEND_ZERO;
+            desc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ZERO;
+            desc.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+            desc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+            desc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL.0 as u8;
+            let mut state = None;
+            device.CreateBlendState(&desc, Some(&mut state))?;
+            state.context("erase blend state missing")?
+        };
+
         Ok(Self {
             global_params_buffer,
             batch_params_buffer,
             sampler,
+            hole_view,
+            erase_blend_state,
         })
     }
 }
@@ -1273,6 +1353,27 @@ impl<T> PipelineState<T> {
         first_instance: u32,
         instance_count: u32,
     ) -> Result<()> {
+        self.draw_range_with_texture_and_blend(
+            device_context,
+            texture,
+            batch_params_buffer,
+            sampler,
+            first_instance,
+            instance_count,
+            &self.blend_state,
+        )
+    }
+
+    fn draw_range_with_texture_and_blend(
+        &self,
+        device_context: &ID3D11DeviceContext,
+        texture: &[Option<ID3D11ShaderResourceView>],
+        batch_params_buffer: &ID3D11Buffer,
+        sampler: &[Option<ID3D11SamplerState>],
+        first_instance: u32,
+        instance_count: u32,
+        blend_state: &ID3D11BlendState,
+    ) -> Result<()> {
         anyhow::ensure!(
             first_instance as usize + instance_count as usize <= self.buffer_size,
             "DirectX instance range exceeds the {} buffer",
@@ -1285,7 +1386,7 @@ impl<T> PipelineState<T> {
             D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP,
             &self.vertex,
             &self.fragment,
-            &self.blend_state,
+            blend_state,
         );
         unsafe {
             device_context.PSSetSamplers(0, Some(sampler));

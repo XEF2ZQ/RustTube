@@ -635,6 +635,20 @@ impl Render for PlayerView {
         let auto_trim = pl.auto_crop.trim;
         let short_cover = video.as_ref().filter(|_| ui.shorts && !mini && !self.pip && !audio_only && (pl.loading || frame.is_none()) && error.is_none());
         let picture = frame.clone().filter(|_| !audio_only && short_cover.is_none());
+        // Chromium's model for the main player: the picture goes to its own
+        // DirectComposition layer beneath the window and the UI cuts a hole for
+        // it. PiP, the Shorts page (its transitions use images) and software
+        // rendering keep GPUI images. See docs/windows-video-layer-power-model.md.
+        let layer_ok = cfg!(windows)
+            && !self.pip
+            && !pl.in_pip()
+            && !ui.shorts
+            && !audio_only
+            && mpv.as_ref().is_some_and(|m| m.gpu_rendering());
+        #[cfg(windows)]
+        let layer_picture = pl.layer_picture.filter(|_| layer_ok && short_cover.is_none());
+        #[cfg(windows)]
+        let layer_mpv = mpv.clone();
         let captions = pl.caption.is_some() && !audio_only;
 
         // ── video surface ──
@@ -674,7 +688,9 @@ impl Render for PlayerView {
                                 let crops = matches!(aspect, aspect::Mode::Auto | aspect::Mode::Ratio(_));
                                 // Mini-player and PiP are too small for native-size frames to
                                 // look better, so don't pay the extra CPU/GPU cost there.
-                                let full = full_resolution && !mini && !pip;
+                                // The layer never renders above the on-screen size (Chromium's
+                                // min(on-screen, source)); the compositor scales it up.
+                                let full = full_resolution && !mini && !pip && !layer_ok;
                                 let k = render_scale(vw, vh, aw, ah, crops, captions, full);
                                 m.set_render_size((vw * k) as u32, (vh * k) as u32);
                             } else {
@@ -687,9 +703,8 @@ impl Render for PlayerView {
                     move |bounds, _, window, _| {
                         // the frame, cropped / zoomed for the aspect mode; what falls
                         // outside the player is clipped by paint_image
-                        if let Some(f) = picture {
-                            let dims = f.size(0);
-                            let fsize = (i32::from(dims.width) as f32, i32::from(dims.height) as f32);
+                        let s = window.scale_factor();
+                        let geometry = move |fsize: (f32, f32)| {
                             let (region, fit) = aspect::resolve(aspect, fsize, (vsize.0 as f32, vsize.1 as f32), auto_trim);
                             let layout = aspect::layout((f32::from(bounds.size.width), f32::from(bounds.size.height)), fsize, region, fit);
                             let (x, y, w, h) = layout;
@@ -705,7 +720,6 @@ impl Render for PlayerView {
                             // fractional edge the GPU blends in the frame's padding (mpv pads its
                             // width to a multiple of 16), which shows as a flickering 1px line
                             // around the video, most visible in the small PiP window.
-                            let s = window.scale_factor();
                             let snap = |b: Bounds<Pixels>| {
                                 let x0 = (f32::from(b.origin.x) * s).round() / s;
                                 let y0 = (f32::from(b.origin.y) * s).round() / s;
@@ -724,7 +738,30 @@ impl Render for PlayerView {
                                 )
                             };
                             let clip = snap(clip.intersect(&picture_area));
+                            (image, clip)
+                        };
+                        if let Some(f) = picture {
+                            let dims = f.size(0);
+                            let (image, clip) = geometry((i32::from(dims.width) as f32, i32::from(dims.height) as f32));
                             let _ = window.paint_image(clip, image, corners, f, 0, false);
+                        }
+                        #[cfg(windows)]
+                        if let Some(m) = &layer_mpv {
+                            let host = if layer_ok { window.direct_composition_host() } else { None };
+                            let placement = layer_picture.filter(|_| host.is_some()).map(|(w, h)| {
+                                let (image, clip) = geometry((w as f32, h as f32));
+                                window.paint_video_hole(clip, corners);
+                                let device = |b: Bounds<Pixels>| {
+                                    [
+                                        f32::from(b.origin.x) * s,
+                                        f32::from(b.origin.y) * s,
+                                        f32::from(b.size.width) * s,
+                                        f32::from(b.size.height) * s,
+                                    ]
+                                };
+                                crate::player::mpv::Placement { image: device(image), clip: device(clip) }
+                            });
+                            m.set_layer(host.as_ref(), placement);
                         }
                         window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
                             if phase == DispatchPhase::Capture && event.button == MouseButton::Left {

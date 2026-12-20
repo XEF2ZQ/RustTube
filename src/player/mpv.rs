@@ -12,6 +12,31 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 #[cfg(windows)]
 mod d3d11;
+#[cfg(windows)]
+mod layer;
+#[cfg(windows)]
+pub use layer::Placement;
+
+/// mpv's cheapest correct settings for GPU rendering: a single bilinear pass
+/// into the target, as Chromium's battery path does with one video-processor
+/// blit. See docs/windows-video-layer-power-model.md.
+#[cfg(windows)]
+const GPU_FAST_OPTIONS: &[(&str, &str)] = &[
+    ("scale", "bilinear"),
+    ("dscale", "bilinear"),
+    ("cscale", "bilinear"),
+    ("correct-downscaling", "no"),
+    ("linear-downscaling", "no"),
+    ("sigmoid-upscaling", "no"),
+    ("dither-depth", "no"),
+    ("deband", "no"),
+    ("interpolation", "no"),
+    ("hdr-compute-peak", "no"),
+    ("fbo-format", "rgba8"),
+];
+
+/// No picture is held back (see [`Mpv::set_hold_picture`]).
+const NO_HOLD: u64 = u64::MAX;
 
 type mpv_handle = c_void;
 type mpv_render_context = c_void;
@@ -500,6 +525,8 @@ pub struct VideoFrame {
     pub sample_size: (u32, u32),
     #[cfg(windows)]
     image: Option<Arc<gpui_kit::RenderImage>>,
+    /// The picture was presented on the video layer; there is no image.
+    pub layer: bool,
     pub picture_serial: u64,
 }
 
@@ -530,6 +557,10 @@ struct RenderShared {
     stop: AtomicBool,
     force: AtomicBool,
     analysis_interval_ms: AtomicU64,
+    /// pictures with this serial are not presented on the layer
+    hold_serial: AtomicU64,
+    #[cfg(windows)]
+    layer: Mutex<Option<Arc<layer::VideoLayer>>>,
 }
 
 pub struct Mpv {
@@ -607,6 +638,9 @@ impl Mpv {
                 stop: AtomicBool::new(false),
                 force: AtomicBool::new(false),
                 analysis_interval_ms: AtomicU64::new(0),
+                hold_serial: AtomicU64::new(NO_HOLD),
+                #[cfg(windows)]
+                layer: Mutex::new(None),
             });
             #[cfg(windows)]
             let mut gpu = compositor.clone()
@@ -651,6 +685,12 @@ impl Mpv {
             });
             if gpu_rendering && options.iter().any(|&(k, v)| k == "hwdec" && v != "no") {
                 mpv.set("hwdec", "d3d11va");
+            }
+            #[cfg(windows)]
+            if gpu_rendering {
+                for (k, v) in GPU_FAST_OPTIONS {
+                    mpv.set(k, v);
+                }
             }
 
             // event thread
@@ -724,6 +764,8 @@ impl Mpv {
                 let (_, f) = lib().unwrap();
                 let mut buf: Vec<Block> = Vec::new();
                 let mut last_size = (0u32, 0u32);
+                #[cfg(windows)]
+                let mut last_layer: Option<(u32, u32)> = None;
                 let fmt = CString::new("bgr0").unwrap();
                 loop {
                     {
@@ -755,16 +797,39 @@ impl Mpv {
                     #[cfg(windows)]
                     if let Some(renderer) = &mut gpu {
                         let t0 = std::time::Instant::now();
-                        let result = renderer.render(f, rc_ptr.0, w, h, r.analysis_interval_ms.load(Ordering::Relaxed));
+                        let interval = r.analysis_interval_ms.load(Ordering::Relaxed);
+                        let layer = r.layer.lock().clone();
+                        let presented = r.presented_frames.load(Ordering::Relaxed);
+                        let serial = if new_picture { presented + 1 } else { presented };
+                        let hold = r.hold_serial.load(Ordering::Relaxed);
+                        let result = match &layer {
+                            // even sizes, as 4:2:0 overlay planes need; no stride padding
+                            Some(layer) => renderer
+                                .render_layer(f, rc_ptr.0, layer, (tw.max(16) + 1) & !1, (th.max(16) + 1) & !1, interval, serial != hold)
+                                .map(Some),
+                            None => renderer.render(f, rc_ptr.0, w, h, interval),
+                        };
                         crate::perf::add(&crate::perf::MPV_RENDER_US, t0.elapsed().as_micros() as u64);
                         match result {
                             Ok(Some(mut frame)) => {
                                 crate::perf::add(&crate::perf::MPV_FRAMES, 1);
-                                frame.picture_serial = if new_picture {
-                                    r.presented_frames.fetch_add(1, Ordering::Relaxed) + 1
+                                if new_picture {
+                                    r.presented_frames.fetch_add(1, Ordering::Relaxed);
+                                }
+                                frame.picture_serial = serial;
+                                if frame.layer {
+                                    // The layer shows the picture by itself: wake the UI only
+                                    // for what it uses (first picture or new size, an analysis
+                                    // sample, or the end of a held picture).
+                                    let size = (frame.width, frame.height);
+                                    let wanted = last_layer != Some(size) || !frame.data.is_empty() || hold != NO_HOLD;
+                                    last_layer = Some(size);
+                                    if !wanted {
+                                        continue;
+                                    }
                                 } else {
-                                    r.presented_frames.load(Ordering::Relaxed)
-                                };
+                                    last_layer = None;
+                                }
                                 *r.frame.lock() = Some(frame);
                                 frame_cb(MpvEvent::Frame);
                             }
@@ -829,6 +894,7 @@ impl Mpv {
                         width: w, height: h, data, sample_size: (w, h),
                         #[cfg(windows)]
                         image: None,
+                        layer: false,
                         picture_serial,
                     });
                     frame_cb(MpvEvent::Frame);
@@ -848,6 +914,61 @@ impl Mpv {
     #[cfg(windows)]
     pub fn compositor_changed(&self, cx: &gpui_kit::App) -> bool {
         self.gpu_rendering && self.compositor != cx.d3d11_device()
+    }
+
+    /// Whether pictures are rendered on the GPU (D3D11), not in software.
+    pub fn gpu_rendering(&self) -> bool {
+        self.gpu_rendering
+    }
+
+    /// Keeps the picture with this serial (see [`Mpv::presented_frames`]) off the
+    /// video layer: after a seek or reload it is only a re-render of the old picture.
+    pub fn set_hold_picture(&self, serial: Option<u64>) {
+        self.render.hold_serial.store(serial.unwrap_or(NO_HOLD), Ordering::Relaxed);
+    }
+
+    /// Presents pictures on a DirectComposition layer beneath the window `host`,
+    /// shown at `placement` (or attached but hidden with `None`). Without a host
+    /// the player goes back to images drawn by GPUI. UI thread only.
+    #[cfg(windows)]
+    pub fn set_layer(&self, host: Option<&gpui_kit::DirectCompositionHost>, placement: Option<Placement>) {
+        if !self.gpu_rendering {
+            return;
+        }
+        let Some(host) = host else {
+            if let Some(old) = self.render.layer.lock().take() {
+                let _ = old.place(None);
+                self.redraw();
+            }
+            return;
+        };
+        let current = self.render.layer.lock().clone();
+        let layer = match current.filter(|l| l.same_host(host)) {
+            Some(layer) => layer,
+            None => match layer::VideoLayer::new(host.clone()) {
+                Ok(layer) => {
+                    let layer = Arc::new(layer);
+                    if let Some(old) = self.render.layer.lock().replace(layer.clone()) {
+                        let _ = old.place(None);
+                    }
+                    self.redraw();
+                    layer
+                }
+                Err(e) => {
+                    eprintln!("[mpv] video layer unavailable: {e}");
+                    return;
+                }
+            },
+        };
+        if let Err(e) = layer.place(placement) {
+            eprintln!("[mpv] video layer placement: {e}");
+        }
+    }
+
+    /// Whether pictures go to a video layer instead of GPUI images.
+    #[cfg(windows)]
+    pub fn layer_active(&self) -> bool {
+        self.render.layer.lock().is_some()
     }
 
     pub fn set_analysis_interval(&self, ms: u64) {

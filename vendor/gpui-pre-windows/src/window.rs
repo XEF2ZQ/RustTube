@@ -1100,6 +1100,10 @@ impl PlatformWindow for WindowsWindow {
         self.state.renderer.borrow().gpu_specs().log_err()
     }
 
+    fn direct_composition(&self) -> Option<DirectCompositionHost> {
+        self.state.renderer.borrow().direct_composition_host()
+    }
+
     fn update_ime_position(&self, bounds: Bounds<Pixels>) {
         let scale_factor = self.state.scale_factor.get();
         let caret_position = POINT {

@@ -151,6 +151,8 @@ pub struct Player {
     stale_recovery_tried: bool,
     frame_progress: Option<FrameProgress>,
     hold_picture: Option<u64>,
+    /// size of the picture on the video layer, when the layer shows one
+    pub(crate) layer_picture: Option<(u32, u32)>,
     playback_timing: Option<(&'static str, Instant)>,
     recovering_picture: bool,
     pub channel_id: Option<String>,
@@ -363,6 +365,7 @@ impl Player {
             stale_recovery_tried: false,
             frame_progress: None,
             hold_picture: None,
+            layer_picture: None,
             playback_timing: None,
             recovering_picture: false,
             channel_id: None,
@@ -475,7 +478,17 @@ impl Player {
     /// Live tests: whether a picture is ready to paint.
     #[cfg(test)]
     pub(crate) fn has_frame(&self) -> bool {
-        self.frame.is_some()
+        self.shows_picture()
+    }
+
+    /// A picture is on screen, as a GPUI image or on the video layer.
+    fn shows_picture(&self) -> bool {
+        self.frame.is_some() || self.layer_picture.is_some()
+    }
+
+    /// The picture also plays in the picture-in-picture window.
+    pub(crate) fn in_pip(&self) -> bool {
+        self.in_pip
     }
 
     fn update_video_output(&mut self, cx: &mut Context<Self>) {
@@ -492,6 +505,7 @@ impl Player {
                 if let Some(frame) = self.frame.take() {
                     cx.drop_image(frame, None);
                 }
+                self.layer_picture = None;
             }
             for frame in self.old_frames.drain(..) {
                 cx.drop_image(frame, None);
@@ -694,7 +708,9 @@ impl Player {
                         if self.hold_picture == Some(f.picture_serial) {
                             return;
                         }
-                        self.hold_picture = None;
+                        if self.hold_picture.take().is_some() {
+                            m.set_hold_picture(None);
+                        }
                         self.ambient_tick += 1;
                         // Each change re-renders the whole watch page around the glow: follow
                         // the picture's colours about once a second, and only clear changes
@@ -718,7 +734,23 @@ impl Player {
                         if has_sample && (gpu_sample || self.ambient_tick % 10 == 0) && settings.aspect_mode == "auto" {
                             self.auto_crop.feed(super::aspect::detect_bars(&f.data, sample_w, sample_h));
                         }
-                        if let Some(img) = f.into_image() {
+                        if f.layer {
+                            // The layer presents pictures itself: no UI redraw per frame,
+                            // only when the picture first shows or changes size.
+                            let size = (f.width, f.height);
+                            let changed = self.layer_picture != Some(size) || self.frame.is_some();
+                            self.layer_picture = Some(size);
+                            if let Some(old) = self.frame.take() {
+                                cx.drop_image(old, None);
+                            }
+                            for o in self.old_frames.drain(..) {
+                                cx.drop_image(o, None);
+                            }
+                            if changed {
+                                cx.notify();
+                            }
+                        } else if let Some(img) = f.into_image() {
+                            self.layer_picture = None;
                             if let Some(old) = self.frame.replace(img) {
                                 self.old_frames.push(old);
                             }
@@ -780,7 +812,7 @@ impl Player {
                 // A hidden window shows no clock either: a couple of updates a second do.
                 let quiet = matches!(name, "time-pos" | "demuxer-cache-time" | "demuxer-cache-state")
                     && !self.paused
-                    && ((!self.audio_only && self.frame.is_some()) || self.window_hidden)
+                    && ((!self.audio_only && self.shows_picture()) || self.window_hidden)
                     && self.last_prop_notify.elapsed() < std::time::Duration::from_millis(500);
                 match (name, val) {
                     ("time-pos", PropValue::Double(t)) => {
@@ -1317,11 +1349,13 @@ impl Player {
         if let Some(old) = self.frame.take() {
             cx.drop_image(old, None);
         }
+        self.layer_picture = None;
         let _ = mpv.command(&["stop"]);
         self.apply_ab_loop();
         // mpv can still redraw the stopped video's last picture (when the player moves to
         // another page's slot, say): hold it back until the new video's first picture
         self.hold_picture = Some(mpv.presented_frames());
+        mpv.set_hold_picture(self.hold_picture);
         store::history_add(&video);
         self.history_report = crate::api::web::PlaybackReport::new(video.id.clone(), serial);
         self.sync_idle(cx);
@@ -1550,6 +1584,7 @@ impl Player {
             eprintln!("[player] open to stream selection: {} ms ({})", started.elapsed().as_millis(), info.source);
         }
         self.hold_picture = Some(mpv.presented_frames());
+        mpv.set_hold_picture(self.hold_picture);
         let s = store::settings_snapshot();
         // The static loudness offset belongs to this video, so refresh the
         // filter chain before a new file starts; it costs no lookahead.
@@ -1845,6 +1880,7 @@ impl Player {
         if let Some(old) = self.frame.take() {
             cx.drop_image(old, None);
         }
+        self.layer_picture = None;
         let t = self.time;
         self.load_current(Some(t), true, cx);
     }
@@ -2045,6 +2081,7 @@ impl Player {
         }
         if let Some(m) = &self.mpv {
             self.hold_picture = Some(m.presented_frames());
+            m.set_hold_picture(self.hold_picture);
             let _ = m.command(&["seek", &format!("{t}"), mode]);
         }
     }
@@ -2472,6 +2509,7 @@ impl Player {
         if let Some(old) = self.frame.take() {
             cx.drop_image(old, None);
         }
+        self.layer_picture = None;
         self.sync_idle(cx);
         cx.notify();
     }

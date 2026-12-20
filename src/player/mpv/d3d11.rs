@@ -1,10 +1,11 @@
 use super::*;
+use super::layer::VideoLayer;
 use anyhow::{Context, ensure};
 use gpui_kit::{D3D11Image, D3D11TextureGuard, RenderImage};
 use std::time::{Duration, Instant};
 use windows::{
     Win32::{
-        Foundation::HMODULE,
+        Foundation::{DXGI_STATUS_OCCLUDED, HMODULE},
         Graphics::{
             Direct3D::{
                 D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
@@ -12,8 +13,11 @@ use windows::{
             },
             Direct3D11::*,
             Dxgi::{
-                Common::*, DXGI_ERROR_WAS_STILL_DRAWING, IDXGIDevice, IDXGIKeyedMutex,
-                IDXGIResource,
+                Common::*, DXGI_ERROR_WAS_STILL_DRAWING, DXGI_PRESENT,
+                DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG,
+                DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+                DXGI_USAGE_RENDER_TARGET_OUTPUT, DXGI_USAGE_SHADER_INPUT, IDXGIDevice,
+                IDXGIFactory2, IDXGIKeyedMutex, IDXGIResource, IDXGISwapChain1,
             },
         },
     },
@@ -51,7 +55,16 @@ struct Sample {
     pending: bool,
 }
 
+/// The video layer's swap chain (Chromium's SwapChainPresenter settings).
+struct LayerChain {
+    layer: u64,
+    swap_chain: IDXGISwapChain1,
+    size: (u32, u32),
+    flags: DXGI_SWAP_CHAIN_FLAG,
+}
+
 pub(super) struct Renderer {
+    chain: Option<LayerChain>,
     compositor: ID3D11Device,
     device: ID3D11Device,
     context: ID3D11DeviceContext,
@@ -81,6 +94,7 @@ impl Renderer {
                 Some(&mut context),
             )?;
             let mut renderer = Self {
+                chain: None,
                 compositor,
                 device: device.context("Missing D3D11 video device")?,
                 context: context.context("Missing D3D11 video context")?,
@@ -286,8 +300,113 @@ impl Renderer {
             data,
             sample_size,
             image: Some(image),
+            layer: false,
             picture_serial: 0,
         }))
+    }
+
+    /// Renders straight into the video layer's swap chain and presents it once,
+    /// so the picture never passes through GPUI. `present` is false for a stale
+    /// re-render of the previous picture (after a seek), which stays unshown.
+    pub(super) fn render_layer(
+        &mut self,
+        f: &Fns,
+        rctx: *mut mpv_render_context,
+        layer: &VideoLayer,
+        w: u32,
+        h: u32,
+        sample_ms: u64,
+        present: bool,
+    ) -> Result<VideoFrame> {
+        unsafe {
+            self.compositor.GetDeviceRemovedReason()?;
+            self.device.GetDeviceRemovedReason()?;
+        }
+        let stale = self.chain.as_ref().is_none_or(|c| c.layer != layer.id());
+        if stale {
+            self.chain = None;
+            let (swap_chain, flags) = self.create_swap_chain(w, h)?;
+            layer.set_content(&swap_chain, (w, h))?;
+            self.chain = Some(LayerChain { layer: layer.id(), swap_chain, size: (w, h), flags });
+        }
+        let chain = self.chain.as_mut().unwrap();
+        if chain.size != (w, h) {
+            // No buffer references are held between frames, as ResizeBuffers requires.
+            unsafe {
+                chain.swap_chain.ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, chain.flags)?;
+            }
+            chain.size = (w, h);
+            layer.set_content(&chain.swap_chain, (w, h))?;
+        }
+        let swap_chain = chain.swap_chain.clone();
+        let back: ID3D11Texture2D = unsafe { swap_chain.GetBuffer(0)? };
+        Self::render_texture(f, rctx, &back)?;
+        unsafe {
+            self.context
+                .OMSetRenderTargets(None, None::<&ID3D11DepthStencilView>)
+        };
+        let (data, sample_size) = if sample_ms == 0 {
+            self.sample = None;
+            self.last_sample = None;
+            (Vec::new(), (0, 0))
+        } else {
+            let sampled = (|| {
+                let mut view = None;
+                unsafe { self.device.CreateShaderResourceView(&back, None, Some(&mut view))? };
+                self.analysis(&view.context("Missing back buffer view")?, w, h, sample_ms)
+            })();
+            sampled.unwrap_or_else(|e| {
+                eprintln!("[mpv] GPU picture analysis: {e}");
+                self.sample = None;
+                self.last_sample = Some(Instant::now());
+                (Vec::new(), (0, 0))
+            })
+        };
+        drop(back);
+        if present {
+            let hr = unsafe { swap_chain.Present(1, DXGI_PRESENT(0)) };
+            if hr.is_err() && hr != DXGI_STATUS_OCCLUDED {
+                return Err(windows::core::Error::from_hresult(hr).into());
+            }
+        }
+        Ok(VideoFrame {
+            width: w,
+            height: h,
+            data,
+            sample_size,
+            image: None,
+            layer: true,
+            picture_serial: 0,
+        })
+    }
+
+    fn create_swap_chain(&self, w: u32, h: u32) -> Result<(IDXGISwapChain1, DXGI_SWAP_CHAIN_FLAG)> {
+        unsafe {
+            let factory: IDXGIFactory2 = self.device.cast::<IDXGIDevice>()?.GetAdapter()?.GetParent()?;
+            let mut desc = DXGI_SWAP_CHAIN_DESC1 {
+                Width: w,
+                Height: h,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                Stereo: false.into(),
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_SHADER_INPUT,
+                BufferCount: 2,
+                Scaling: DXGI_SCALING_STRETCH,
+                SwapEffect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+                AlphaMode: DXGI_ALPHA_MODE_IGNORE,
+                // Hints DWM that the chain is video, an overlay-plane candidate.
+                Flags: DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO.0 as u32,
+            };
+            match factory.CreateSwapChainForComposition(&self.device, &desc, None) {
+                Ok(chain) => Ok((chain, DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO)),
+                Err(e) => {
+                    eprintln!("[mpv] video swap chain without FULLSCREEN_VIDEO: {e}");
+                    desc.Flags = 0;
+                    let chain = factory.CreateSwapChainForComposition(&self.device, &desc, None)?;
+                    Ok((chain, DXGI_SWAP_CHAIN_FLAG(0)))
+                }
+            }
+        }
     }
 
     fn analysis(
@@ -623,6 +742,123 @@ mod tests {
             );
             assert!(is_red(&center_pixel(resized.d3d11_image().unwrap())));
             eprintln!("Analysis sample and held/resized picture passed.");
+        }
+    }
+
+    unsafe extern "system" fn test_wndproc(
+        hwnd: windows::Win32::Foundation::HWND,
+        msg: u32,
+        wparam: windows::Win32::Foundation::WPARAM,
+        lparam: windows::Win32::Foundation::LPARAM,
+    ) -> windows::Win32::Foundation::LRESULT {
+        unsafe { windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam) }
+    }
+
+    /// A real window with a DirectComposition tree like GPUI's: root, UI on top.
+    fn composition_host(device: &ID3D11Device) -> (windows::Win32::Foundation::HWND, gpui_kit::DirectCompositionHost) {
+        use windows::Win32::{Graphics::DirectComposition::*, UI::WindowsAndMessaging::*};
+        use windows::core::w;
+        unsafe {
+            let instance = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap();
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(test_wndproc),
+                hInstance: instance.into(),
+                lpszClassName: w!("RustTubeLayerTest"),
+                ..Default::default()
+            };
+            RegisterClassW(&class);
+            let hwnd = CreateWindowExW(
+                WS_EX_NOREDIRECTIONBITMAP,
+                w!("RustTubeLayerTest"),
+                w!("layer test"),
+                WS_POPUP,
+                0,
+                0,
+                640,
+                360,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )
+            .unwrap();
+            let comp: IDCompositionDevice = DCompositionCreateDevice(&device.cast::<IDXGIDevice>().unwrap()).unwrap();
+            let target = comp.CreateTargetForHwnd(hwnd, true).unwrap();
+            let root = comp.CreateVisual().unwrap();
+            let content = comp.CreateVisual().unwrap();
+            root.AddVisual(&content, true, None::<&IDCompositionVisual>).unwrap();
+            target.SetRoot(&root).unwrap();
+            comp.Commit().unwrap();
+            std::mem::forget(target);
+            (hwnd, gpui_kit::DirectCompositionHost { device: comp, root, content })
+        }
+    }
+
+    #[test]
+    #[ignore = "requires libmpv 0.42+, D3D11 video hardware and local red test clips"]
+    fn native_decode_video_layer() {
+        let clips = std::env::var("RUSTTUBE_D3D11_TEST_CLIPS")
+            .expect("semicolon-separated paths to red video clips");
+        for clip in clips.split(';') {
+            let (tx, rx) = mpsc::channel();
+            let device = compositor_device();
+            let (_hwnd, host) = composition_host(&device);
+            let mpv = Mpv::new_inner(
+                &[
+                    ("vo", "libmpv"),
+                    ("hwdec", "auto-copy"),
+                    ("idle", "yes"),
+                    ("keep-open", "yes"),
+                    ("config", "no"),
+                    ("load-scripts", "no"),
+                    ("ytdl", "no"),
+                    ("aid", "no"),
+                ],
+                Some(device),
+                move |event| {
+                    let _ = tx.send(event);
+                },
+            )
+            .unwrap();
+            assert!(mpv.gpu_rendering(), "libmpv D3D11 renderer unavailable");
+            assert_eq!(mpv.get_string("scale").as_deref(), Some("bilinear"), "fast GPU options not applied");
+            mpv.set_layer(Some(&host), None);
+            assert!(mpv.layer_active());
+            mpv.set_render_size(640, 360);
+            mpv.set_analysis_interval(100);
+            mpv.command(&["loadfile", clip]).unwrap();
+            // Layer frames carry no image; the analysis sample is read from the
+            // swap chain's back buffer, so a red sample proves mpv drew into it.
+            let frame = next_picture(&mpv, &rx, |f| f.layer && !f.data.is_empty() && f.picture_serial > 2);
+            assert!(!frame.has_gpu_image(), "layer frame must not be a GPUI image");
+            assert_eq!((frame.width, frame.height), (640, 360));
+            let (w, h) = frame.sample_size;
+            let center = ((h / 2 * w + w / 2) * 4) as usize;
+            assert!(is_red(&frame.data[center..center + 4]), "swap chain picture color mismatch");
+            assert_eq!(mpv.get_string("hwdec-current").unwrap_or_default(), "d3d11va");
+            mpv.set_layer(
+                Some(&host),
+                Some(Placement { image: [0.0, 0.0, 640.0, 360.0], clip: [0.0, 0.0, 640.0, 360.0] }),
+            );
+            // With nothing to analyse and no size change, frames don't wake the UI.
+            mpv.set_analysis_interval(0);
+            mpv.set_flag("pause", true);
+            mpv.set_render_size(800, 450);
+            let resized = next_picture(&mpv, &rx, |f| f.layer && f.width == 800 && f.height == 450);
+            assert!(resized.data.is_empty());
+            // A held picture is rendered but not presented, and still reported.
+            let held = mpv.presented_frames();
+            mpv.set_hold_picture(Some(held));
+            mpv.redraw();
+            let again = next_picture(&mpv, &rx, |f| f.layer);
+            assert_eq!(again.picture_serial, held);
+            mpv.set_hold_picture(None);
+            // Without a host, pictures go back to shared GPUI images.
+            mpv.set_layer(None, None);
+            assert!(!mpv.layer_active());
+            let image = next_picture(&mpv, &rx, |f| f.has_gpu_image());
+            assert!(!image.layer);
+            eprintln!("{clip}: video layer, swap chain red, resize, hold and fallback passed.");
         }
     }
 }

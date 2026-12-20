@@ -5420,7 +5420,7 @@ impl Window {
                 order: 0,
                 bounds: sprite.bounds,
                 content_mask: sprite.content_mask,
-                image,
+                image: Some(image),
                 sprite,
             });
             return Ok(());
@@ -5449,6 +5449,44 @@ impl Window {
             bounds,
             content_mask,
             image_buffer,
+        });
+    }
+
+    /// Stream Tube patch: make an area of the window transparent, so a
+    /// DirectComposition layer beneath the UI shows through. Primitives painted
+    /// later draw over it as usual. Clipped like any other primitive.
+    #[cfg(windows)]
+    pub fn paint_video_hole(&mut self, bounds: Bounds<Pixels>, corner_radii: Corners<Pixels>) {
+        self.invalidator.debug_assert_paint();
+        let snapped = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        let corner_radii = corner_radii
+            .clamp_radii_for_quad_size(bounds.size)
+            .scale(self.scale_factor());
+        let sprite = PolychromeSprite {
+            order: 0,
+            pad: 0,
+            grayscale: false.into(),
+            bounds: snapped,
+            content_mask: content_mask.clone(),
+            corner_radii,
+            tile: AtlasTile {
+                texture_id: crate::AtlasTextureId {
+                    index: 0,
+                    kind: crate::AtlasTextureKind::Polychrome,
+                },
+                tile_id: crate::TileId(0),
+                padding: 0,
+                bounds: Bounds::new(point(DevicePixels(0), DevicePixels(0)), size(DevicePixels(1), DevicePixels(1))),
+            },
+            opacity: 1.0,
+        };
+        self.next_frame.scene.insert_primitive(crate::PaintSurface {
+            order: 0,
+            bounds: snapped,
+            content_mask,
+            image: None,
+            sprite,
         });
     }
 
@@ -7252,6 +7290,13 @@ impl Window {
     /// Currently returns None on Mac and Windows.
     pub fn gpu_specs(&self) -> Option<GpuSpecs> {
         self.platform_window.gpu_specs()
+    }
+
+    /// Stream Tube patch: the window's DirectComposition tree, for layers
+    /// (such as video) composited beneath its UI.
+    #[cfg(windows)]
+    pub fn direct_composition_host(&self) -> Option<crate::DirectCompositionHost> {
+        self.platform_window.direct_composition()
     }
 
     /// Perform titlebar double-click action.

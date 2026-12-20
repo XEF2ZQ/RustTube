@@ -51,6 +51,18 @@ impl D3D11Image {
     }
 }
 
+/// A window's DirectComposition tree, for content layers beneath its UI.
+/// `root` holds the layers and `content` (the UI swap chain) on top of them.
+#[derive(Clone, Debug)]
+pub struct DirectCompositionHost {
+    /// Device that owns the window's visuals.
+    pub device: windows::Win32::Graphics::DirectComposition::IDCompositionDevice,
+    /// Root visual of the window's composition target.
+    pub root: windows::Win32::Graphics::DirectComposition::IDCompositionVisual,
+    /// The visual showing the window's UI swap chain.
+    pub content: windows::Win32::Graphics::DirectComposition::IDCompositionVisual,
+}
+
 /// A scoped acquisition of key 0. Both devices use the same key because the
 /// producer only reuses textures with no outstanding picture references.
 pub struct D3D11TextureGuard<'a>(&'a IDXGIKeyedMutex);
