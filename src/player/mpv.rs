@@ -621,6 +621,16 @@ impl Mpv {
                 let v = CString::new(*v)?;
                 (f.set_option_string)(h, k.as_ptr(), v.as_ptr());
             }
+            // Before initialization, so the first GPU picture is already cheap; the
+            // software renderer ignores these.
+            #[cfg(windows)]
+            if compositor.is_some() {
+                for (k, v) in GPU_FAST_OPTIONS {
+                    let k = CString::new(*k)?;
+                    let v = CString::new(*v)?;
+                    (f.set_option_string)(h, k.as_ptr(), v.as_ptr());
+                }
+            }
             let rc = (f.initialize)(h);
             if rc < 0 {
                 return Err(anyhow!("mpv_initialize failed: {}", err_str(rc)));
@@ -686,12 +696,7 @@ impl Mpv {
             if gpu_rendering && options.iter().any(|&(k, v)| k == "hwdec" && v != "no") {
                 mpv.set("hwdec", "d3d11va");
             }
-            #[cfg(windows)]
-            if gpu_rendering {
-                for (k, v) in GPU_FAST_OPTIONS {
-                    mpv.set(k, v);
-                }
-            }
+
 
             // event thread
             let ev_handle = handle.clone();
