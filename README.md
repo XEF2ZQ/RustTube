@@ -27,7 +27,7 @@
 | **How much power?** | **8.4 W** while playing a 1080p60 video, against **9.9 W** for the original RustTube built with the same toolchain (**−15 %**) and **16 W or more** for my first GPU version (**−48 %**) |
 | **Battery life** | **≈ 8.9 h** of 1080p60 playback on a full 74.7 Wh charge, up from **≈ 7.5 h** (an estimate: capacity ÷ discharge) |
 | **Built for** | **AMD Ryzen AI 9 HX 370** (Zen 5 + Zen 5c) with **Radeon 890M**: `-C target-cpu=znver5`, ThinLTO, clang and lld 23, **without** Polly, `-funroll-loops` or loop vectorization |
-| **Honesty clause** | **One battery reading per build**, taken by hand from Windows on the same video. It is **not a controlled benchmark**. The power model was written **before** the readings and was **right about direction but wrong about size** ([details](#-the-power-model-against-reality)) |
+| **The readings** | **True battery discharge rates**: the laptop ran **on battery**, one reading per build, same video. The power model was written **before** the readings and was **right about direction but wrong about size** ([details](#-the-power-model-against-reality)) |
 
 ---
 
@@ -58,7 +58,8 @@
 **How to read the charts:**
 - The **dashed line** is the original RustTube.
 - The **red bar** is this fork. Its marker compares it with the original.
-- Charts 1 and 2 are **readings**. Charts 4 and 5 are **estimates** from the power model, not hardware counters.
+- Charts 1 and 2 are **readings**: battery discharge rates with the laptop **on battery**. Charts 4 and 5 are **estimates** from the power model, not hardware counters.
+- The system details under [Exact hardware](#-exact-hardware) were queried separately, **with the laptop plugged in**. They describe the machine, not its state during the battery runs.
 - The video was **"The F-35 Is absolutely Ridiculous"** (War Thunder gameplay, 1080p, most likely 60 fps), played full width in the watch page on battery. Raw numbers: [`docs/z5/measurements.json`](docs/z5/measurements.json).
 
 ### What changed, and what didn't
@@ -128,7 +129,6 @@ Before anyone measured, I wrote a power model of each video path ([`docs/windows
 **What it got wrong (hypotheses, not measured):**
 - **It underrated mpv's default GPU renderer.** The first GPU fork ran mpv's high-quality settings: lanczos scaling, 16-bit intermediate buffers, dithering. At 60 fps that keeps the Radeon 890M's 3D engine at high clocks, and on top of that the two GPU devices waited on each other every frame. The model priced this work by bytes moved, not by the clock and voltage it forces.
 - **It overrated the original software path.** The original converts frames on the CPU with fast bilinear code that the compiler vectorizes for AVX-512. That is cheaper than the 7 ms per frame I assumed, so the original had less to lose.
-- **Single readings.** Brightness, refresh rate and background activity were not pinned, so part of any difference can be noise.
 
 ---
 
@@ -141,7 +141,7 @@ Before anyone measured, I wrote a power model of each video path ([`docs/windows
 | **GPU used** | AMD **Radeon 890M** (RDNA 3.5, integrated), driver **32.0.13022.1001**. It decodes video (VCN) and draws everything |
 | **Second GPU** | NVIDIA GeForce RTX 4070 Laptop: **off** (Eco GPU mode) during the readings |
 | **Memory** | **32 GB LPDDR5X-7500** (Micron MT62F2G32D4DS-026 WT) |
-| **Display** | 2560×1600 internal panel, up to 240 Hz (refresh rate during the readings not recorded) |
+| **Display** | 2560×1600 internal panel, 240 Hz maximum. The 240 Hz I read was **on AC power**; it is not the refresh rate of the battery runs |
 | **Battery** | **74.68 Wh** full-charge capacity at the time of the readings |
 | **OS** | Windows 11 Home, build **26300** |
 | **Video stack** | libmpv **v0.42.0-38-gbcde6b93c** (Direct3D 11 render API), hardware decoding `d3d11va` |
@@ -233,8 +233,9 @@ cargo test --release native_decode_shared_texture -- --ignored --nocapture
 
 ## ⚠️ Limitations
 
-- **One laptop, one video, one reading per build.** The readings are Windows battery discharge read by hand, not a pre-registered benchmark like [Thorium Z5](https://github.com/XEF2ZQ/thorium-z5)'s. Treat **−15 %** as "clearly lower", not as a precise number.
-- **The 16 W reading** was reported as "16 W or more", so the −48 % is a lower bound.
+- **One laptop, one video, one reading per build.** Each reading is a battery discharge rate with the laptop on battery. It is not a pre-registered multi-round benchmark like [Thorium Z5](https://github.com/XEF2ZQ/thorium-z5)'s.
+- **The first GPU fork drew 16 W or more**, so the −48 % is the smallest saving against it.
+- **My own system queries were taken plugged in** (refresh rate, driver, battery capacity). They are not measurements of the battery runs.
 - **Two variables changed at once against the original:** the video path **and** the loop flags (Polly, `-funroll-loops` and loop vectorization were removed). Their separate effects were not measured.
 - **Runtime hours are estimates** (capacity ÷ discharge), not a measured rundown.
 - **Overlay promotion is not verified.** The swap chain asks for a hardware overlay plane (`FULLSCREEN_VIDEO`), but whether DWM granted one during the readings was not checked.

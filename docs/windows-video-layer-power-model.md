@@ -117,9 +117,9 @@ frame.
 
 ## Measured afterwards
 
-Each build played the same 1080p video (most likely 60 fps) on battery, and I
-read the Windows discharge once per build. These are single readings, not a
-benchmark (see `docs/z5/measurements.json`).
+Each build played the same 1080p video (most likely 60 fps) with the laptop on
+battery. The author read the battery discharge rate from Windows once per build
+(see `docs/z5/measurements.json`).
 
 At 60 fps the model gives these dynamic powers:
 

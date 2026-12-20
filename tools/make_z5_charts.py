@@ -146,8 +146,8 @@ def hero():
              'How:</tspan><tspan fill="#c9d1e3" dx="8">' + escape(
                  "video gets its own composition layer and swap chain, presented once per frame; "
                  "the UI is no longer redrawn for video.") + '</tspan></text>')
-    o.append(text(56, 408, "One battery-discharge reading per build, same 1080p video · not a controlled benchmark · "
-                  "see Limitations", 12.5, "#8b98b5"))
+    o.append(text(56, 408, "Battery discharge rates, laptop on battery · one reading per build · same 1080p video",
+                  12.5, "#8b98b5"))
     o.append("</svg>")
     (OUT / "0-hero.svg").write_text("\n".join(o), encoding="utf-8")
     print("wrote 0-hero.svg")

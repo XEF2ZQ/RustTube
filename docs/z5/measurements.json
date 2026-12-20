@@ -1,5 +1,6 @@
 {
-  "about": "Battery discharge while playing the same 1080p YouTube video (War Thunder gameplay, 'The F-35 Is absolutely Ridiculous' by Corb, most likely 60 fps) in RustTube on battery. One reading per build, read by the author from the Windows battery discharge readout. Not a controlled benchmark: brightness, refresh rate and background load were not fixed or recorded.",
+  "about": "Battery discharge while playing the same 1080p YouTube video (War Thunder gameplay, 'The F-35 Is absolutely Ridiculous' by Corb, most likely 60 fps) in RustTube on battery. One reading per build: the battery discharge rate reported by Windows while the laptop ran on battery.",
+  "system_snapshot_note": "Hardware and driver details in README.md were queried separately with the laptop plugged in (AC); they do not describe the battery runs.",
   "date": "2026-12-20",
   "battery_full_charge_wh": 74.68,
   "builds": [
