@@ -27,7 +27,7 @@
 | **How much power?** | **8.4 W** while playing a 1080p60 video, against **9.9 W** for the original RustTube built with the same toolchain (**−15 %**) and **16 W or more** for my first GPU version (**−48 %**) |
 | **Battery life** | **≈ 8.9 h** of 1080p60 playback on a full 74.7 Wh charge, up from **≈ 7.5 h** (an estimate: capacity ÷ discharge) |
 | **Built for** | **AMD Ryzen AI 9 HX 370** (Zen 5 + Zen 5c) with **Radeon 890M**: `-C target-cpu=znver5`, ThinLTO, clang and lld 23, **without** Polly, `-funroll-loops` or loop vectorization |
-| **The readings** | **True battery discharge rates**: the laptop ran **on battery**, one reading per build, same video. The power model was written **before** the readings and was **right about direction but wrong about size** ([details](#-the-power-model-against-reality)) |
+| **The readings** | **True battery discharge rates**: the laptop ran **on battery**, one reading per build, same video. A logged 5-minute battery run of this fork averaged **8.74 W** at 60 Hz ([details](#-battery-run-with-logging)). The power model was written **before** the readings and was **right about direction but wrong about size** ([details](#-the-power-model-against-reality)) |
 
 ---
 
@@ -59,7 +59,7 @@
 - The **dashed line** is the original RustTube.
 - The **red bar** is this fork. Its marker compares it with the original.
 - Charts 1 and 2 are **readings**: battery discharge rates with the laptop **on battery**. Charts 4 and 5 are **estimates** from the power model, not hardware counters.
-- The system details under [Exact hardware](#-exact-hardware) were queried separately, **with the laptop plugged in**. They describe the machine, not its state during the battery runs.
+- The display, power mode and GPU state of a battery run were logged by script: see [Battery run with logging](#-battery-run-with-logging).
 - The video was **"The F-35 Is absolutely Ridiculous"** (War Thunder gameplay, 1080p, most likely 60 fps), played full width in the watch page on battery. Raw numbers: [`docs/z5/measurements.json`](docs/z5/measurements.json).
 
 ### What changed, and what didn't
@@ -132,6 +132,27 @@ Before anyone measured, I wrote a power model of each video path ([`docs/windows
 
 ---
 
+## 🔋 Battery run with logging
+
+To record the conditions, the same video was played again on the installed RustTube Z5 build **with the laptop on battery**. A script logged the battery and system state every 5 s for about 5 minutes, starting 30 s after unplugging. Raw samples: [`docs/z5/battery-run.json`](docs/z5/battery-run.json).
+
+| Measured on battery | Value |
+|---|---|
+| **Average discharge** (55,516 → 54,799 mWh in 295 s) | **8.74 W** |
+| **Windows discharge rate** (57 readings, all on battery) | median **8.6 W**, range 8.4 – 9.9 W |
+| **Display** | **60 Hz**, brightness **30 %** |
+| **Power settings** | Balanced plan, power mode **Best power efficiency** |
+| **RustTube CPU time** | **0.26 cores** (25.6 % of one of 24 threads) |
+| **Radeon 890M engines used by RustTube** | video decoder **≈ 18 %** · 3D **≈ 3.7 %** |
+| **Playback on a full charge** | **≈ 8.5 h** (74.68 Wh ÷ 8.74 W) |
+
+**Reading the result:**
+- It **agrees with the 8.4 W reading** above.
+- RustTube's own 3D work, mostly mpv's single bilinear pass per frame, keeps the GPU's 3D engine busy **under 4 % of the time** at 60 fps.
+- The hardware video decoder does most of the GPU work.
+
+---
+
 ## 💻 Exact hardware
 
 | Part | Exactly |
@@ -139,10 +160,11 @@ Before anyone measured, I wrote a power model of each video path ([`docs/windows
 | **Laptop** | ASUS ROG Zephyrus G16 **GA605WI**, BIOS **GA605WI.316** (2025-07-24) |
 | **CPU** | AMD **Ryzen AI 9 HX 370**: 12 cores (4 Zen 5 + 8 Zen 5c), 24 threads, AVX-512 on a 256-bit datapath |
 | **GPU used** | AMD **Radeon 890M** (RDNA 3.5, integrated), driver **32.0.13022.1001**. It decodes video (VCN) and draws everything |
-| **Second GPU** | NVIDIA GeForce RTX 4070 Laptop: **off** (Eco GPU mode) during the readings |
+| **Second GPU** | NVIDIA GeForce RTX 4070 Laptop: switched off (device not started); RustTube runs on the Radeon |
 | **Memory** | **32 GB LPDDR5X-7500** (Micron MT62F2G32D4DS-026 WT) |
-| **Display** | 2560×1600 internal panel, 240 Hz maximum. The 240 Hz I read was **on AC power**; it is not the refresh rate of the battery runs |
-| **Battery** | **74.68 Wh** full-charge capacity at the time of the readings |
+| **Display** | 2560×1600 internal panel, 240 Hz maximum; **60 Hz at 30 % brightness on battery** (logged during the battery run) |
+| **Power settings on battery** | Balanced plan, power mode **Best power efficiency** |
+| **Battery** | **74.68 Wh** full-charge capacity |
 | **OS** | Windows 11 Home, build **26300** |
 | **Video stack** | libmpv **v0.42.0-38-gbcde6b93c** (Direct3D 11 render API), hardware decoding `d3d11va` |
 
@@ -235,7 +257,7 @@ cargo test --release native_decode_shared_texture -- --ignored --nocapture
 
 - **One laptop, one video, one reading per build.** Each reading is a battery discharge rate with the laptop on battery. It is not a pre-registered multi-round benchmark like [Thorium Z5](https://github.com/XEF2ZQ/thorium-z5)'s.
 - **The first GPU fork drew 16 W or more**, so the −48 % is the smallest saving against it.
-- **My own system queries were taken plugged in** (refresh rate, driver, battery capacity). They are not measurements of the battery runs.
+- **The logged battery run includes its logger**: one battery query every 5 s, display and GPU counters every 30 s.
 - **Two variables changed at once against the original:** the video path **and** the loop flags (Polly, `-funroll-loops` and loop vectorization were removed). Their separate effects were not measured.
 - **Runtime hours are estimates** (capacity ÷ discharge), not a measured rundown.
 - **Overlay promotion is not verified.** The swap chain asks for a hardware overlay plane (`FULLSCREEN_VIDEO`), but whether DWM granted one during the readings was not checked.
@@ -258,7 +280,7 @@ vendor/gpui-pre/                  DirectCompositionHost, Window::paint_video_hol
 vendor/gpui-pre-windows/          root visual under the UI, erase blend, shared-texture drawing
 docs/windows-video-layer-power-model.md   the power model (written before the readings)
 docs/windows-gpu-playback.md      GPU playback design, fallbacks and the hardware test
-docs/z5/                          measurements.json and the charts
+docs/z5/                          measurements.json, battery-run.json (logged battery run) and the charts
 docs/RUSTTUBE.md                  the original RustTube README: features, install, settings
 tools/windows/build-z5.ps1        the exact build
 tools/windows/z5-local.patch      the three machine-specific changes

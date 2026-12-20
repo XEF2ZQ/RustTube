@@ -1,6 +1,16 @@
 {
   "about": "Battery discharge while playing the same 1080p YouTube video (War Thunder gameplay, 'The F-35 Is absolutely Ridiculous' by Corb, most likely 60 fps) in RustTube on battery. One reading per build: the battery discharge rate reported by Windows while the laptop ran on battery.",
-  "system_snapshot_note": "Hardware and driver details in README.md were queried separately with the laptop plugged in (AC); they do not describe the battery runs.",
+  "battery_run": {
+    "file": "docs/z5/battery-run.json",
+    "build": "layer",
+    "on_battery": true,
+    "duration_s": 295,
+    "average_w_from_energy": 8.74,
+    "discharge_rate_w": {"median": 8.6, "min": 8.39, "max": 9.87, "samples": 57},
+    "display": {"refresh_hz": 60, "brightness_pct": 30},
+    "power": "Balanced plan, power mode Best power efficiency (DC overlay 961cc777-2547-4f9d-8174-7d86181b8a7a)",
+    "rusttube": {"cpu_pct_of_one_core": 25.6, "gpu_video_decode_pct": 18, "gpu_3d_pct": 3.7}
+  },
   "date": "2026-12-20",
   "battery_full_charge_wh": 74.68,
   "builds": [
