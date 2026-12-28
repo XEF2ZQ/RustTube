@@ -810,10 +810,18 @@ impl Player {
                 // While frames are flowing, the frame event already redraws the player;
                 // only redraw for clock/cache updates when no video frames arrive.
                 // A hidden window shows no clock either: a couple of updates a second do.
+                // Audio alone reports its clock many times a second, and each update
+                // redraws the whole window for a progress bar that moves a pixel or two.
+                let clock_interval = if (!self.audio_only && self.shows_picture()) || self.window_hidden {
+                    500
+                } else if self.audio_only {
+                    250
+                } else {
+                    0
+                };
                 let quiet = matches!(name, "time-pos" | "demuxer-cache-time" | "demuxer-cache-state")
                     && !self.paused
-                    && ((!self.audio_only && self.shows_picture()) || self.window_hidden)
-                    && self.last_prop_notify.elapsed() < std::time::Duration::from_millis(500);
+                    && self.last_prop_notify.elapsed() < std::time::Duration::from_millis(clock_interval);
                 match (name, val) {
                     ("time-pos", PropValue::Double(t)) => {
                         self.time = t;

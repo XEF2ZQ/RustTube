@@ -1737,9 +1737,16 @@ impl AppView {
         crate::perf::mark("app shell");
         let page = build_page(&start, window, cx);
         super::history::refresh_current(cx, false);
-        cx.spawn(async move |this, cx| loop {
+        // Not while minimized or in the tray, where nobody sees it: activating the
+        // window refreshes it as well.
+        cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor().timer(super::history::REFRESH_INTERVAL).await;
-            if this.update(cx, |_, cx| super::history::refresh_current(cx, false)).is_err() {
+            let refreshed = this.update_in(cx, |_, window, cx| {
+                if window.visibility().is_visible() {
+                    super::history::refresh_current(cx, false);
+                }
+            });
+            if refreshed.is_err() {
                 break;
             }
         }).detach();
