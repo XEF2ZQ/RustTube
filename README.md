@@ -26,6 +26,7 @@
 | **What** | [RustTube 1.4.0](https://github.com/amitskr/RustTube), a native YouTube client in Rust, with **Chromium's video presentation model** rebuilt in Rust: the video gets **its own DirectComposition layer** and swap chain, and the app's UI is **no longer redrawn for every video frame** |
 | **How much power?** | **8.4 W** while playing a 1080p60 video, against **9.9 W** for the original RustTube built with the same toolchain (**−15 %**) and **16 W or more** for my first GPU version (**−48 %**) |
 | **Battery life** | **≈ 8.9 h** of 1080p60 playback on a full 74.7 Wh charge, up from **≈ 7.5 h** (an estimate: capacity ÷ discharge) |
+| **Doing nothing** | **Costs nothing**: an idle or minimized window went from **about 1,800 processor wake-ups a second to 0–1**; music in the background needs **79 % less** processor time ([details](#-frames-on-demand-no-work-when-nothing-changes)) |
 | **Built for** | **AMD Ryzen AI 9 HX 370** (Zen 5 + Zen 5c) with **Radeon 890M**: `-C target-cpu=znver5`, ThinLTO, clang and lld 23, **without** Polly, `-funroll-loops` or loop vectorization |
 | **The readings** | **True battery discharge rates**: the laptop ran **on battery**, one reading per build, same video. A logged 5-minute battery run of this fork averaged **8.74 W** at 60 Hz ([details](#-battery-run-with-logging)). The power model was written **before** the readings and was **right about direction but wrong about size** ([details](#-the-power-model-against-reality)) |
 
@@ -97,7 +98,7 @@ Think of the window as **two transparent sheets stacked on top of each other**, 
 
 1. **The player view asks for a layer.** `src/player/view.rs` gets the window's DirectComposition tree from GPUI and passes the player's on-screen rectangle to `Mpv::set_layer`.
 2. **The layer is a visual below the UI.** [`src/player/mpv/layer.rs`](src/player/mpv/layer.rs) puts a **container visual** under GPUI's UI visual. The container clips to the player, an offset visual positions the picture, and a scale transform stretches the swap chain to its size on screen.
-3. **The swap chain uses Chromium's settings.** [`src/player/mpv/d3d11.rs`](src/player/mpv/d3d11.rs) (`render_layer`) creates a BGRA swap chain with `FLIP_SEQUENTIAL`, **2 buffers**, `ALPHA_MODE_IGNORE` and `FULLSCREEN_VIDEO`. That flag tells DWM the chain is video, so it can be moved to a hardware overlay plane.
+3. **The swap chain uses Chromium's settings.** [`src/player/mpv/d3d11.rs`](src/player/mpv/d3d11.rs) (`render_layer`) creates a BGRA swap chain with `FLIP_SEQUENTIAL`, **2 buffers** and `ALPHA_MODE_IGNORE`. Windows moves it to a **hardware overlay plane**: the display reads the picture straight from memory, and the desktop compositor doesn't have to draw it (**100 % of the pictures**, [checked in the app](docs/windows-video-layer-power-model.md#checked-later-the-overlay-plane)).
 4. **mpv draws straight into the swap chain.** The hardware decoder (`d3d11va`) feeds mpv's renderer, which writes the frame into the swap chain's back buffer in **one bilinear pass** (`GPU_FAST_OPTIONS` in [`src/player/mpv.rs`](src/player/mpv.rs)). Then `Present(1, 0)`. The UI thread is **not woken** unless the picture first appears, changes size, or an analysis sample is due.
 5. **The UI cuts a hole.** GPUI's window swap chain uses premultiplied alpha. `Window::paint_video_hole` (patched GPUI) draws the player rectangle with an **erase blend**, `destination × (1 − coverage)`, so those pixels become transparent and the video layer shows through. Controls, captions and menus painted later cover it as usual.
 6. **Seeks don't flash.** After a seek, mpv may re-render the old picture. `set_hold_picture` keeps that re-render off the screen until the new picture arrives.
@@ -153,6 +154,48 @@ To record the conditions, the same video was played again on the installed RustT
 
 ---
 
+## 😴 Frames on demand: no work when nothing changes
+
+**How it was found:** the desktop compositor (`dwm.exe`, the part of Windows that puts all windows together) was busy for about **50 ms of every second**, because of a RustTube window that was **minimized**.
+
+**The cause** is in GPUI's Windows code, so the original RustTube has it too. A thread asked every window to redraw on **every screen refresh**, for as long as the app was open:
+
+```
+ BEFORE                                          NOW
+ ──────                                          ───
+ repeat forever:                                 repeat forever:
+   wait for the next screen refresh                sleep until a window asks for a frame
+   ask EVERY window to redraw                      wait for the next screen refresh
+                                                   ask THAT window to redraw
+ 240 Hz screen = 240 rounds a second,
+ with nothing to draw, even while minimized      nothing to draw = no rounds at all
+```
+
+<p align="center"><img src="docs/z5/charts/6-wakeups.svg" width="100%" alt="Processor wake-ups per second before and after frames on demand"></p>
+<p align="center"><img src="docs/z5/charts/7-cpu-time.svg" width="100%" alt="Processor time per second before and after frames on demand"></p>
+
+| | Wake-ups per second | Processor time per second |
+|---|---|---|
+| **Idle, window open** | 1,712 → **1** | 37.1 → **0.1 ms** |
+| **Idle, minimized** | 1,873 → **0** | 34.6 → **0.0 ms** |
+| **Audio only, window open** | 1,938 → **311** | 64.0 → **16.8 ms** |
+| **Audio only, minimized** | 2,031 → **268** | 53.0 → **11.3 ms** |
+| **1080p60 video** | 3,282 → **1,634** | 116.2 → **87.8 ms** |
+
+**Reading the result:**
+- **Wake-ups matter because of sleep.** A processor saves the most power in its deepest sleep states, and every wake-up pulls it out of them, even if there is hardly anything to do.
+- **What is left is real work.** Windows asks for new sound 100 times a second; the rest is mpv decoding sound and video.
+- **A faster screen wasted more.** The old loop ran once per refresh. These numbers are from 240 Hz; at 60 Hz the loop ran a quarter as often, so the saving is smaller there.
+- **Nothing got slower.** An animation still gets every refresh: 482 frames in 2 seconds on the 240 Hz screen, before and after.
+
+**Also fixed on the way:**
+- **Audio only** redrew the whole window about 20 times a second to move the progress bar by a pixel or two. Now it is 4 times.
+- **The account's watch history** was fetched every minute, even while minimized. Now only while the window is visible; activating the window fetches it as before.
+
+**What made it tricky:** a thread that asks forever repairs every lost request by itself. One that asks once must not lose any, or an animation freezes. So a request counts as served only when the window has **really drawn**, a minimized window's request waits until it is shown, and touchpad scrolling asks for frames until its momentum ends. [`src/ui/frames_test.rs`](src/ui/frames_test.rs) and the tests in [`vsync.rs`](vendor/gpui-pre-windows/src/vsync.rs) check this. Details: [`PATCHES.md`](vendor/gpui-pre-windows/PATCHES.md).
+
+---
+
 ## 💻 Exact hardware
 
 | Part | Exactly |
@@ -183,6 +226,7 @@ To record the conditions, the same video was played again on the installed RustT
 | **Shaders** | GPUI's HLSL compiled with the Windows SDK **fxc 10.0.28000.0** |
 | **Patched dependency** | `rquickjs-sys 0.14.0` has no `gnullvm` bindings and passes MSVC-only `CFLAGS`. The build script uses its GNU bindings (same ABI) and gives clang its own flags |
 | **Result** | `rusttube.exe` **52,328,960 bytes**, imports **only Windows system DLLs**, **118,742** AVX-512 (`zmm`) instructions (148,332 with loop vectorization on). SHA-256 of the measured build (with `-Local`): `B8E0BB5F…E51324D8` |
+| **With frames on demand** | the build of 2026-12-28, same flags: **51,413,504 bytes**, **116,289** `zmm` instructions, SHA-256 `8ED67C44…375A4BF2` |
 
 <details>
 <summary><b>The exact environment</b> (what <code>tools/windows/build-z5.ps1</code> sets)</summary>
@@ -251,6 +295,14 @@ cargo test --release native_decode_shared_texture -- --ignored --nocapture
 - a held picture is not presented
 - turning the layer off falls back to GPUI images
 
+Frames on demand, with a real window, and the wake-up numbers above (each run uses its own empty profile and plays silently):
+
+```powershell
+cargo test --release windows_draw_on_demand -- --ignored --nocapture
+cargo test --release -p gpui-pre-windows --lib vsync     # the scheduler's own tests
+.\tools\windows\measure-wakeups.ps1 -Mode idle -Old old\rusttube.exe -New new\rusttube.exe   # or audio, video
+```
+
 ---
 
 ## ⚠️ Limitations
@@ -260,7 +312,8 @@ cargo test --release native_decode_shared_texture -- --ignored --nocapture
 - **The logged battery run includes its logger**: one battery query every 5 s, display and GPU counters every 30 s.
 - **Two variables changed at once against the original:** the video path **and** the loop flags (Polly, `-funroll-loops` and loop vectorization were removed). Their separate effects were not measured.
 - **Runtime hours are estimates** (capacity ÷ discharge), not a measured rundown.
-- **Overlay promotion is not verified.** The swap chain asks for a hardware overlay plane (`FULLSCREEN_VIDEO`), but whether DWM granted one during the readings was not checked.
+- **The battery readings are older than frames on demand.** They come from the build of 2026-12-20. The newer build has no battery reading yet; its numbers are wake-ups and processor time, measured plugged in at 240 Hz.
+- **The desktop compositor's own saving is not measured yet.** The 50 ms per second above are from before the fix.
 - **Windows only.** PiP, the Shorts page and hover previews still use the image path. macOS and Linux are untouched.
 - **No binaries are distributed.** The flags target one CPU (`znver5`); the build crashes on CPUs without AVX-512.
 
@@ -277,13 +330,16 @@ src/player/mpv.rs                 render thread: layer vs image path, held pictu
 src/player/controller.rs          no UI redraw for layer frames
 src/player/view.rs                layer placement and the hole in the UI
 vendor/gpui-pre/                  DirectCompositionHost, Window::paint_video_hole, GPU-backed images
-vendor/gpui-pre-windows/          root visual under the UI, erase blend, shared-texture drawing
+vendor/gpui-pre-windows/          root visual under the UI, erase blend, shared-texture drawing,
+                                  frames on demand (src/vsync.rs)
+src/ui/frames_test.rs             test: windows draw on demand and never lose a frame
 docs/windows-video-layer-power-model.md   the power model (written before the readings)
 docs/windows-gpu-playback.md      GPU playback design, fallbacks and the hardware test
 docs/z5/                          measurements.json, battery-run.json (logged battery run) and the charts
 docs/RUSTTUBE.md                  the original RustTube README: features, install, settings
 tools/windows/build-z5.ps1        the exact build
 tools/windows/z5-local.patch      the three machine-specific changes
+tools/windows/measure-wakeups.ps1 wake-ups and processor time of two builds
 tools/make_z5_charts.py           charts in the Thorium Z5 house style
 ```
 

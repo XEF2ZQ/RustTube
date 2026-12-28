@@ -37,6 +37,21 @@
       "note": "reported as 16 W or more"
     }
   ],
+  "on_demand": {
+    "about": "Wake-ups (context switches of all threads) and processor time (QueryProcessCycleTime) of rusttube.exe before and after frames on demand. Plugged in, screen at 240 Hz: counts of work, not watts. Script: tools/windows/measure-wakeups.ps1. Clip for audio and video: Big Buck Bunny, 1080p60 VP9. Video: two runs per build, averaged; the others: one run.",
+    "date": "2026-12-28",
+    "refresh_hz": 240,
+    "before": {"commit": "f1cb2d7", "exe_sha256": "B8E0BB5F…E51324D8"},
+    "after": {"exe_sha256": "8ED67C44…375A4BF2", "exe_bytes": 51413504, "zmm_instructions": 116289},
+    "states": [
+      {"id": "idle_visible", "name": "Idle", "note": "window open", "cpu_ms_per_s": {"before": 37.1, "after": 0.1}, "wakes_per_s": {"before": 1712, "after": 1}},
+      {"id": "idle_minimized", "name": "Idle", "note": "minimized", "cpu_ms_per_s": {"before": 34.6, "after": 0.0}, "wakes_per_s": {"before": 1873, "after": 0}},
+      {"id": "audio_visible", "name": "Audio only", "note": "window open", "cpu_ms_per_s": {"before": 64.0, "after": 16.8}, "wakes_per_s": {"before": 1938, "after": 311}},
+      {"id": "audio_minimized", "name": "Audio only", "note": "minimized", "cpu_ms_per_s": {"before": 53.0, "after": 11.3}, "wakes_per_s": {"before": 2031, "after": 268}},
+      {"id": "video", "name": "1080p60 video", "note": "watch page", "cpu_ms_per_s": {"before": 116.2, "after": 87.8}, "wakes_per_s": {"before": 3282, "after": 1634}}
+    ],
+    "video_overlay_pct": 100
+  },
   "model": {
     "source": "docs/windows-video-layer-power-model.md (written before the readings)",
     "fps": 60,

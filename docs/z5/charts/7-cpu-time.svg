@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="456" viewBox="0 0 960 456">
+<rect width="960" height="456" fill="#ffffff"/>
+<rect x="0.5" y="0.5" width="959" height="455" fill="none" stroke="#c8c8c8"/>
+<text x="480.0" y="36.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="21" fill="#262626" text-anchor="middle" font-weight="normal" >Processor time RustTube needs</text>
+<text x="480.0" y="60.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Milliseconds of one core per second · screen at 240 Hz, plugged in · shorter is better</text>
+<line x1="220.0" y1="84" x2="220.0" y2="332" stroke="#dcdcdc"/>
+<text x="220.0" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >0.0 ms</text>
+<line x1="318.3" y1="84" x2="318.3" y2="332" stroke="#dcdcdc"/>
+<text x="318.3" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >20.0 ms</text>
+<line x1="416.7" y1="84" x2="416.7" y2="332" stroke="#dcdcdc"/>
+<text x="416.7" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >40.0 ms</text>
+<line x1="515.0" y1="84" x2="515.0" y2="332" stroke="#dcdcdc"/>
+<text x="515.0" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >60.0 ms</text>
+<line x1="613.3" y1="84" x2="613.3" y2="332" stroke="#dcdcdc"/>
+<text x="613.3" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >80.0 ms</text>
+<line x1="711.7" y1="84" x2="711.7" y2="332" stroke="#dcdcdc"/>
+<text x="711.7" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >100.0 ms</text>
+<line x1="810.0" y1="84" x2="810.0" y2="332" stroke="#dcdcdc"/>
+<text x="810.0" y="348.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >120.0 ms</text>
+<text x="208.0" y="108.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Idle</text>
+<text x="208.0" y="122.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >window open</text>
+<rect x="220" y="92" width="0.5" height="15" fill="#C0504D"/>
+<text x="225.5" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >0.1 ms</text>
+<text x="276.7" y="103.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#1e7b34" text-anchor="start" font-weight="600" >▼ over 99% less</text>
+<rect x="220" y="109" width="182.4" height="15" fill="#8a8a8a"/>
+<text x="407.4" y="120.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >37.1 ms</text>
+<text x="208.0" y="156.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Idle</text>
+<text x="208.0" y="170.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >minimized</text>
+<rect x="220" y="140" width="0.0" height="15" fill="#C0504D"/>
+<text x="225.0" y="151.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >0.0 ms</text>
+<text x="276.2" y="151.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#1e7b34" text-anchor="start" font-weight="600" >▼ over 99% less</text>
+<rect x="220" y="157" width="170.1" height="15" fill="#8a8a8a"/>
+<text x="395.1" y="168.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >34.6 ms</text>
+<text x="208.0" y="204.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Audio only</text>
+<text x="208.0" y="218.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >window open</text>
+<rect x="220" y="188" width="82.6" height="15" fill="#C0504D"/>
+<text x="307.6" y="199.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >16.8 ms</text>
+<text x="366.0" y="199.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#1e7b34" text-anchor="start" font-weight="600" >▼ 74% less</text>
+<rect x="220" y="205" width="314.7" height="15" fill="#8a8a8a"/>
+<text x="539.7" y="216.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >64.0 ms</text>
+<text x="208.0" y="252.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >Audio only</text>
+<text x="208.0" y="266.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >minimized</text>
+<rect x="220" y="236" width="55.6" height="15" fill="#C0504D"/>
+<text x="280.6" y="247.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >11.3 ms</text>
+<text x="339.0" y="247.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#1e7b34" text-anchor="start" font-weight="600" >▼ 79% less</text>
+<rect x="220" y="253" width="260.6" height="15" fill="#8a8a8a"/>
+<text x="485.6" y="264.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >53.0 ms</text>
+<text x="208.0" y="300.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#262626" text-anchor="end" font-weight="600" >1080p60 video</text>
+<text x="208.0" y="314.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="end" font-weight="normal" >watch page</text>
+<rect x="220" y="284" width="431.7" height="15" fill="#C0504D"/>
+<text x="656.7" y="295.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="600" >87.8 ms</text>
+<text x="715.1" y="295.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#1e7b34" text-anchor="start" font-weight="600" >▼ 24% less</text>
+<rect x="220" y="301" width="571.3" height="15" fill="#8a8a8a"/>
+<text x="796.3" y="312.5" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="11.5" fill="#262626" text-anchor="start" font-weight="normal" >116.2 ms</text>
+<line x1="220" y1="84" x2="220" y2="332" stroke="#8a8a8a"/>
+<rect x="220" y="362" width="12" height="12" fill="#C0504D"/>
+<text x="240.0" y="372.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube Z5 now · frames on demand</text>
+<rect x="220" y="384" width="12" height="12" fill="#8a8a8a"/>
+<text x="240.0" y="394.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="12" fill="#262626" text-anchor="start" font-weight="normal" >RustTube Z5 before · every window woken on every screen refresh</text>
+<text x="480.0" y="442.0" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="10.5" fill="#6b6b6b" text-anchor="middle" font-weight="normal" >Exact cycle counter (QueryProcessCycleTime) · 10 ms per second = 1 % of one core</text>
+</svg>

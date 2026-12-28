@@ -55,4 +55,4 @@ rate, with nothing to draw and even while minimized.
   Chromium).
 - Tests: `src/vsync.rs`, `a_gesture_is_polled_until_it_settles_and_no_longer`
   (ignored: it injects touch input) and the app's `src/ui/frames_test.rs` (ignored:
-  it opens a window).
+  it opens a window). Run the first two with `cargo test -p gpui-pre-windows --lib`.

@@ -34,6 +34,12 @@ PRED_VS_MEAS = [
 ]
 
 
+ON_DEMAND = [
+    ("after", "RustTube Z5 now · frames on demand", "#C0504D"),
+    ("before", "RustTube Z5 before · every window woken on every screen refresh", "#8a8a8a"),
+]
+
+
 def text(x, y, s, size=12, color=INK, anchor="start", weight="normal", extra=""):
     return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{FONT}" font-size="{size}" fill="{color}" '
             f'text-anchor="{anchor}" font-weight="{weight}" {extra}>{escape(str(s))}</text>')
@@ -212,6 +218,32 @@ def main():
          ("GPU 3D engine busy", "ms per frame", [pf["gpu_ms"][b] for b in ids], None)],
         8, ticks_for(8, 1), lambda v: f"{v:.2f} ms",
         "Model estimates, not counters · every busy burst also keeps the chip out of deep sleep for a while")
+
+    # 6, 7: work before and after frames on demand
+    od = DATA["on_demand"]
+    hz = od["refresh_hz"]
+
+    def groups(key):
+        rows = []
+        for s in od["states"]:
+            new, old = s[key]["after"], s[key]["before"]
+            cut = (old - new) / old * 100
+            mark = "▼ over 99% less" if cut > 99 else f"▼ {cut:.0f}% less"
+            rows.append((s["name"], s["note"], [new, old], (mark, GOOD)))
+        return rows
+
+    hbar_chart(
+        "6-wakeups.svg", "How often RustTube wakes the processor",
+        f"Thread wake-ups per second · screen at {hz} Hz, plugged in · shorter is better",
+        groups("wakes_per_s"), 3500, ticks_for(3500, 500), lambda v: f"{v:,.0f}",
+        "Counted, not estimated · tools/windows/measure-wakeups.ps1 · sound alone needs about 100 a second",
+        series=ON_DEMAND)
+    hbar_chart(
+        "7-cpu-time.svg", "Processor time RustTube needs",
+        f"Milliseconds of one core per second · screen at {hz} Hz, plugged in · shorter is better",
+        groups("cpu_ms_per_s"), 120, ticks_for(120, 20), lambda v: f"{v:.1f} ms",
+        "Exact cycle counter (QueryProcessCycleTime) · 10 ms per second = 1 % of one core",
+        series=ON_DEMAND)
 
 
 if __name__ == "__main__":
