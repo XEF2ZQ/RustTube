@@ -13,11 +13,12 @@ use windows::{
             },
             Direct3D11::*,
             Dxgi::{
-                Common::*, DXGI_ERROR_WAS_STILL_DRAWING, DXGI_PRESENT,
-                DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG,
-                DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+                Common::*, DXGI_ERROR_WAS_STILL_DRAWING, DXGI_FRAME_PRESENTATION_MODE_OVERLAY,
+                DXGI_FRAME_STATISTICS_MEDIA, DXGI_PRESENT, DXGI_SCALING_STRETCH,
+                DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
                 DXGI_USAGE_RENDER_TARGET_OUTPUT, DXGI_USAGE_SHADER_INPUT, IDXGIDevice,
                 IDXGIFactory2, IDXGIKeyedMutex, IDXGIResource, IDXGISwapChain1,
+                IDXGISwapChainMedia,
             },
         },
     },
@@ -60,7 +61,17 @@ struct LayerChain {
     layer: u64,
     swap_chain: IDXGISwapChain1,
     size: (u32, u32),
-    flags: DXGI_SWAP_CHAIN_FLAG,
+}
+
+/// Whether the display scans the last picture out of a hardware overlay plane, which
+/// spares the desktop compositor drawing it.
+fn on_overlay(swap_chain: &IDXGISwapChain1) -> bool {
+    let mut stats = DXGI_FRAME_STATISTICS_MEDIA::default();
+    swap_chain
+        .cast::<IDXGISwapChainMedia>()
+        .and_then(|media| unsafe { media.GetFrameStatisticsMedia(&mut stats) })
+        .is_ok()
+        && stats.CompositionMode == DXGI_FRAME_PRESENTATION_MODE_OVERLAY
 }
 
 pub(super) struct Renderer {
@@ -325,15 +336,15 @@ impl Renderer {
         let stale = self.chain.as_ref().is_none_or(|c| c.layer != layer.id());
         if stale {
             self.chain = None;
-            let (swap_chain, flags) = self.create_swap_chain(w, h)?;
+            let swap_chain = self.create_swap_chain(w, h)?;
             layer.set_content(&swap_chain, (w, h))?;
-            self.chain = Some(LayerChain { layer: layer.id(), swap_chain, size: (w, h), flags });
+            self.chain = Some(LayerChain { layer: layer.id(), swap_chain, size: (w, h) });
         }
         let chain = self.chain.as_mut().unwrap();
         if chain.size != (w, h) {
             // No buffer references are held between frames, as ResizeBuffers requires.
             unsafe {
-                chain.swap_chain.ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, chain.flags)?;
+                chain.swap_chain.ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0))?;
             }
             chain.size = (w, h);
             layer.set_content(&chain.swap_chain, (w, h))?;
@@ -368,6 +379,9 @@ impl Renderer {
             if hr.is_err() && hr != DXGI_STATUS_OCCLUDED {
                 return Err(windows::core::Error::from_hresult(hr).into());
             }
+            if crate::perf::on() && on_overlay(&swap_chain) {
+                crate::perf::add(&crate::perf::MPV_OVERLAY, 1);
+            }
         }
         Ok(VideoFrame {
             width: w,
@@ -380,10 +394,12 @@ impl Renderer {
         })
     }
 
-    fn create_swap_chain(&self, w: u32, h: u32) -> Result<(IDXGISwapChain1, DXGI_SWAP_CHAIN_FLAG)> {
+    /// The windowed layer reaches a hardware overlay plane as it is: Chromium's
+    /// `FULLSCREEN_VIDEO` flag is refused here, and not needed for it.
+    fn create_swap_chain(&self, w: u32, h: u32) -> Result<IDXGISwapChain1> {
         unsafe {
             let factory: IDXGIFactory2 = self.device.cast::<IDXGIDevice>()?.GetAdapter()?.GetParent()?;
-            let mut desc = DXGI_SWAP_CHAIN_DESC1 {
+            let desc = DXGI_SWAP_CHAIN_DESC1 {
                 Width: w,
                 Height: h,
                 Format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -394,18 +410,9 @@ impl Renderer {
                 Scaling: DXGI_SCALING_STRETCH,
                 SwapEffect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
                 AlphaMode: DXGI_ALPHA_MODE_IGNORE,
-                // Hints DWM that the chain is video, an overlay-plane candidate.
-                Flags: DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO.0 as u32,
+                Flags: 0,
             };
-            match factory.CreateSwapChainForComposition(&self.device, &desc, None) {
-                Ok(chain) => Ok((chain, DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO)),
-                Err(e) => {
-                    eprintln!("[mpv] video swap chain without FULLSCREEN_VIDEO: {e}");
-                    desc.Flags = 0;
-                    let chain = factory.CreateSwapChainForComposition(&self.device, &desc, None)?;
-                    Ok((chain, DXGI_SWAP_CHAIN_FLAG(0)))
-                }
-            }
+            Ok(factory.CreateSwapChainForComposition(&self.device, &desc, None)?)
         }
     }
 

@@ -146,13 +146,29 @@ The ranking is right, but the sizes are not:
 The readings also changed a second variable: the v2 build dropped Polly,
 `-funroll-loops` and loop vectorization, which the other two still had.
 
+## Checked later: the overlay plane
+
+On 2026-12-28 the app was asked what the display really does
+(`IDXGISwapChainMedia::GetFrameStatisticsMedia`, printed with `STREAMTUBE_PERF=1`):
+**100 % of the pictures were scanned out of a hardware overlay plane** at 1080p60
+in the watch page. So the lower estimate, 0.98 W, is the one that applies.
+
+A probe with the same layer structure got an overlay plane in every case tried:
+native size, scaled up 1.33 and 1.5 times, with the controls showing, and with
+BGRA8, RGB10A2 and NV12 pictures. Two assumptions were wrong:
+
+- `DXGI_SWAP_CHAIN_FLAG_FULLSCREEN_VIDEO` is not needed. Windows refuses it for
+  `CreateSwapChainForComposition`, so the layer never had it.
+- `CheckOverlaySupport` reports no overlay support for BGRA8 on this Radeon 890M.
+  The desktop compositor puts BGRA8 on an overlay plane all the same.
+
 ## Where each rule lives
 
 | Rule | Code |
 |---|---|
 | Own layer, underlay with a transparent hole | `VideoLayer` (`src/player/mpv/layer.rs`), `Window::paint_video_hole` (gpui-pre), erase blend in `draw_surfaces` (gpui-pre-windows) |
 | Root visual with video below UI | `DirectComposition` in gpui-pre-windows |
-| Flip-sequential, 2 buffers, `FULLSCREEN_VIDEO`, `ALPHA_MODE_IGNORE` | `Renderer::render_layer` (`src/player/mpv/d3d11.rs`) |
+| Flip-sequential, 2 buffers, `ALPHA_MODE_IGNORE` | `Renderer::render_layer` (`src/player/mpv/d3d11.rs`) |
 | `min(on-screen, source)` size, never upscaled by mpv | `render_scale` in `src/player/view.rs` (layer mode) |
 | Single cheap pass | `GPU_FAST_OPTIONS` in `src/player/mpv.rs` |
 | No UI redraw per frame | `Player::handle_event` (`src/player/controller.rs`) |
