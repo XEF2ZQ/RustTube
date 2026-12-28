@@ -1334,6 +1334,10 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn on_button_layout_changed(&self, _callback: Box<dyn FnMut()>) {}
     fn draw(&self, scene: &Scene);
     fn schedule_frame(&self) {}
+    /// Tells the platform that the next frame is throttled until `delay` has
+    /// passed, so it need not request one sooner. Called before
+    /// [`Self::schedule_frame`].
+    fn defer_frame(&self, _delay: Duration) {}
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas>;
     fn is_subpixel_rendering_supported(&self) -> bool;
 

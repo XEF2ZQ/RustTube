@@ -1356,6 +1356,16 @@ impl FramePacer {
         }
         false
     }
+
+    /// How long until a frame deferred at `now` is allowed.
+    fn remaining(&self, now: Instant, minimum_interval: Option<Duration>) -> Duration {
+        match (self.last_frame, minimum_interval) {
+            (Some(last_frame), Some(interval)) => {
+                (last_frame + interval).saturating_duration_since(now)
+            }
+            _ => Duration::ZERO,
+        }
+    }
 }
 
 fn minimum_frame_interval(
@@ -1905,11 +1915,10 @@ impl Window {
                 // arrived re-entrantly while a draw is on this thread's stack
                 // (e.g. via a nested message pump in the Windows window
                 // procedure), drawing would nest draws, and even touching the
-                // App would panic on its already-mutable borrow. Skip instead;
-                // the platform leaves the window invalidated (or re-invalidates
-                // it), so a fresh request arrives once the in-progress draw
-                // unwinds. Remember force_render so the deferred frame still
-                // bypasses the view cache.
+                // App would panic on its already-mutable borrow. Skip instead
+                // and wake the platform, so a fresh request arrives once the
+                // in-progress draw unwinds. Remember force_render so the deferred
+                // frame still bypasses the view cache.
                 //
                 // Returning here skips `complete_frame`, which on Wayland would
                 // stall the window's frame callbacks (no `surface.commit()`) —
@@ -1919,6 +1928,7 @@ impl Window {
                 if draw_in_progress() {
                     log::debug!("deferring re-entrant window draw request");
                     deferred_force_render |= request_frame_options.force_render;
+                    invalidator.wake_platform();
                     #[cfg(feature = "profiler")]
                     profiler::journal::record_reentrant_frame_skipped(window_id, Instant::now());
                     return;
@@ -1972,8 +1982,10 @@ impl Window {
                     // Don't lose a pending forced render to throttling.
                     deferred_force_render |= force_render;
                     // Deferred by throttling: ask demand-driven platforms to retry.
+                    let delay = frame_pacer.remaining(now, min_frame_interval);
                     handle
                         .update(&mut cx, |_, window, _| {
+                            window.platform_window.defer_frame(delay);
                             window.platform_window.schedule_frame();
                         })
                         .with_context(|| {

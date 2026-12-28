@@ -42,11 +42,20 @@ use gpui::*;
 struct TrackedWindow {
     handle: SafeHwnd,
     frame_signal: Arc<PlatformFrameSignal>,
+    frame_demand: Arc<FrameDemand>,
 }
 
 impl TrackedWindow {
     fn as_raw(&self) -> HWND {
         self.handle.as_raw()
+    }
+
+    /// How long until this window's next frame is due. `None` when it wants none,
+    /// or is hidden or minimized: the request then stays pending until it is shown.
+    fn frame_due_in(&self) -> Option<std::time::Duration> {
+        self.frame_demand.due_in().filter(|_| unsafe {
+            IsWindowVisible(self.as_raw()).as_bool() && !IsIconic(self.as_raw()).as_bool()
+        })
     }
 }
 
@@ -55,8 +64,8 @@ pub struct WindowsPlatform {
     raw_window_handles: Arc<RwLock<SmallVec<[TrackedWindow; 4]>>>,
     /// The windowing mode to start in, applied when `run` starts. Windowed when unset.
     initial_windowing: RefCell<Option<WindowingRequest>>,
-    /// Set to stop the current `VSyncProvider` thread, which runs while windowed.
-    vsync_stop: RefCell<Option<Arc<AtomicBool>>>,
+    /// Wakes or stops the current `VSyncProvider` thread, which runs while windowed.
+    vsync_signal: RefCell<Option<Arc<VSyncSignal>>>,
     // The below members will never change throughout the entire lifecycle of the app.
     /// Created with `headless()`: never windowed, and without a real text system.
     headless: bool,
@@ -65,9 +74,6 @@ pub struct WindowsPlatform {
     foreground_executor: ForegroundExecutor,
     text_system: Arc<dyn PlatformTextSystem>,
     drop_target_helper: Option<IDropTargetHelper>,
-    /// Flag to instruct the `VSyncProvider` thread to invalidate the directx devices
-    /// as resizing them has failed, causing us to have lost at least the render target.
-    invalidate_devices: Arc<AtomicBool>,
     handle: HWND,
     suspend_resume_notification: RefCell<Option<HPOWERNOTIFY>>,
     power_saving_notification: RefCell<Option<HPOWERNOTIFY>>,
@@ -272,7 +278,7 @@ impl WindowsPlatform {
             handle,
             raw_window_handles,
             initial_windowing: RefCell::new(None),
-            vsync_stop: RefCell::new(None),
+            vsync_signal: RefCell::new(None),
             headless,
             icon,
             background_executor,
@@ -283,7 +289,6 @@ impl WindowsPlatform {
             disable_direct_composition,
             has_package_identity: has_package_identity(),
             drop_target_helper,
-            invalidate_devices: Arc::new(AtomicBool::new(false)),
             app_identity: RefCell::new(None),
             system_notifications: RefCell::new(SystemNotificationState::new()),
         })
@@ -315,7 +320,7 @@ impl WindowsPlatform {
             platform_window_handle: self.handle,
             disable_direct_composition: self.disable_direct_composition,
             directx_devices: self.inner.state.directx_devices.borrow().clone().unwrap(),
-            invalidate_devices: self.invalidate_devices.clone(),
+            vsync_signal: self.vsync_signal.borrow().clone().unwrap(),
             draw_coordinator: self.inner.state.draw_coordinator.clone(),
         }
     }
@@ -412,44 +417,39 @@ impl WindowsPlatform {
     fn attach_gpu(&self) -> Result<()> {
         let devices = DirectXDevices::new().context("Creating DirectX devices")?;
         *self.inner.state.directx_devices.borrow_mut() = Some(devices);
-        self.begin_vsync_thread();
-        Ok(())
+        self.begin_vsync_thread()
     }
 
     /// Stops vsync and releases the DirectX devices. No window may be open.
     fn detach_gpu(&self) {
-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
-            // Not joined: the thread can be sending this thread a message. It exits after its
-            // next vsync, and drops its reference to the devices then.
-            stop.store(true, Ordering::Release);
+        if let Some(signal) = self.vsync_signal.borrow_mut().take() {
+            // Not joined: the thread can be sending this thread a message. It drops its
+            // reference to the devices when it exits.
+            signal.stop();
         }
         self.inner.state.directx_devices.borrow_mut().take();
     }
 
-    fn begin_vsync_thread(&self) {
+    fn begin_vsync_thread(&self) -> Result<()> {
         let Some(directx_devices) = self.inner.state.directx_devices.borrow().clone() else {
-            return;
+            return Ok(());
         };
-        let stop = Arc::new(AtomicBool::new(false));
-        *self.vsync_stop.borrow_mut() = Some(stop.clone());
+        let signal = VSyncSignal::new()?;
+        *self.vsync_signal.borrow_mut() = Some(signal.clone());
         let mut directx_device = directx_devices;
         let platform_window: SafeHwnd = self.handle.into();
         let validation_number = self.inner.validation_number;
         let all_windows = Arc::downgrade(&self.raw_window_handles);
-        let invalidate_devices = self.invalidate_devices.clone();
 
         std::thread::Builder::new()
             .name("VSyncProvider".to_owned())
             .spawn(move || {
                 let vsync_provider = VSyncProvider::new();
-                loop {
-                    let signal_source = vsync_provider.wait_for_vsync();
-                    let signal_at = PlatformFrameSignal::capture(scheduler::Instant::now);
-                    if stop.load(Ordering::Acquire) {
-                        break;
-                    }
-                    if check_device_lost(&directx_device.device)
-                        || invalidate_devices.fetch_and(false, Ordering::Acquire)
+                let waiter = FrameWaiter::new(signal.clone());
+                let mut device_watch = DeviceRemovedWatch::new(&directx_device.device, &signal);
+                let mut last_frame: Option<std::time::Instant> = None;
+                while !signal.is_stopped() {
+                    if check_device_lost(&directx_device.device) || signal.take_invalidate_devices()
                     {
                         if let Err(err) = handle_gpu_device_lost(
                             &mut directx_device,
@@ -459,30 +459,57 @@ impl WindowsPlatform {
                         ) {
                             panic!("Device lost: {err}");
                         }
+                        device_watch = DeviceRemovedWatch::new(&directx_device.device, &signal);
                     }
-                    let Some(all_windows) = all_windows.upgrade() else {
+
+                    let Some(windows) = all_windows.upgrade() else {
                         break;
                     };
-                    for hwnd in all_windows.read().iter() {
+                    let due = windows
+                        .read()
+                        .iter()
+                        .filter_map(TrackedWindow::frame_due_in)
+                        .min()
+                        .map(|due| due.saturating_sub(vsync_provider.lead()));
+                    drop(windows);
+                    // Nothing to draw yet: sleep. Without demand that is until a window asks
+                    // for a frame, so an idle or minimized app costs nothing.
+                    if due != Some(std::time::Duration::ZERO) {
+                        waiter.wait(due, &device_watch);
+                        continue;
+                    }
+
+                    let signal_source = match last_frame.filter(|at| at.elapsed() < IDLE_GAP) {
+                        Some(last_frame) => vsync_provider.wait_for_vsync(last_frame),
+                        None => FrameRequestSource::LocalSchedule,
+                    };
+                    last_frame = Some(std::time::Instant::now());
+                    let signal_at = PlatformFrameSignal::capture(scheduler::Instant::now);
+                    let Some(windows) = all_windows.upgrade() else {
+                        break;
+                    };
+                    for window in windows.read().iter() {
+                        if window
+                            .frame_due_in()
+                            .is_none_or(|due| due > vsync_provider.lead())
+                        {
+                            continue;
+                        }
+                        // Before the invalidation, which can be drawn at once.
+                        window.frame_demand.asked();
+                        if let Some(signal_at) = signal_at {
+                            window.frame_signal.record(signal_at, signal_source);
+                        }
                         unsafe {
-                            if let Some(signal_at) = signal_at {
-                                if IsWindowVisible(hwnd.as_raw()).as_bool()
-                                    && !IsIconic(hwnd.as_raw()).as_bool()
-                                {
-                                    hwnd.frame_signal.record(signal_at, signal_source);
-                                } else {
-                                    // Hidden windows may not consume WM_PAINT until shown again.
-                                    hwnd.frame_signal.take();
-                                }
-                            }
-                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
+                            RedrawWindow(Some(window.as_raw()), None, None, RDW_INVALIDATE)
                                 .ok()
                                 .log_err();
                         }
                     }
                 }
             })
-            .unwrap();
+            .context("spawning the vsync thread")?;
+        Ok(())
     }
 }
 
@@ -757,7 +784,10 @@ impl Platform for WindowsPlatform {
         self.raw_window_handles.write().push(TrackedWindow {
             handle: handle.into(),
             frame_signal: window.state.frame_signal.clone(),
+            frame_demand: window.state.frame_demand.clone(),
         });
+        // Showing the window above asked for a frame before the vsync thread knew it.
+        window.state.frame_demand.retry();
 
         Ok(Box::new(window))
     }
@@ -1458,8 +1488,8 @@ unsafe fn power_saving_status(lparam: LPARAM) -> Option<bool> {
 
 impl Drop for WindowsPlatform {
     fn drop(&mut self) {
-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
-            stop.store(true, Ordering::Release);
+        if let Some(signal) = self.vsync_signal.borrow_mut().take() {
+            signal.stop();
         }
         unsafe {
             if let Some(notification) = self.suspend_resume_notification.borrow_mut().take() {
@@ -1488,9 +1518,7 @@ pub(crate) struct WindowCreationInfo {
     pub(crate) platform_window_handle: HWND,
     pub(crate) disable_direct_composition: bool,
     pub(crate) directx_devices: DirectXDevices,
-    /// Flag to instruct the `VSyncProvider` thread to invalidate the directx devices
-    /// as resizing them has failed, causing us to have lost at least the render target.
-    pub(crate) invalidate_devices: Arc<AtomicBool>,
+    pub(crate) vsync_signal: Arc<VSyncSignal>,
     /// Shared with [`WindowsPlatformState::draw_coordinator`] and every other window.
     pub(crate) draw_coordinator: Rc<DrawCoordinator>,
 }

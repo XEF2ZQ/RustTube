@@ -29,3 +29,8 @@ normal sprite geometry and clipping for GPU images, without inserting them in
 the CPU-backed sprite atlas. The Windows compositor samples the shared texture
 directly. See the corresponding patch in gpui-pre-windows and
 docs/windows-gpu-playback.md.
+
+Frames on demand on Windows: `PlatformWindow::defer_frame` tells the platform how long
+the next frame is throttled, and a frame request that arrives in the middle of a draw
+wakes the platform again instead of relying on it to ask on every refresh. See the
+corresponding patch in gpui-pre-windows.

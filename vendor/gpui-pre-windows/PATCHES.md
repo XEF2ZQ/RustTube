@@ -35,3 +35,24 @@ exposes the compositor device, and directx_renderer.rs samples shared
 D3D11 images in normal scene order through the existing polychrome sprite
 shader. Keyed mutex ownership is held during drawing and released after
 unbinding the texture. No video image enters the sprite atlas in this path.
+
+Frames on demand (Stream Tube patch, `src/vsync.rs`): the `VSyncProvider` thread
+sleeps until a window asks for a frame. Upstream's calls `DwmFlush` and invalidates
+every window on every refresh for as long as the app runs. That woke the app a few
+hundred times a second and kept the desktop compositor running at the full refresh
+rate, with nothing to draw and even while minimized.
+
+- `FrameDemand` implements `PlatformWindow::frame_waker`, `schedule_frame` and
+  `defer_frame`. A request is served by the window drawing, not by asking it to, so a
+  dropped `WM_PAINT` cannot freeze an animation. `draw_window` validates the window
+  before it draws, because the next frame can be asked for in the meantime.
+- A hidden or minimized window's request waits until the window is shown.
+- After a pause the first frame is drawn at once; `DwmFlush` only paces what follows.
+- Windows signals a lost D3D11 device (`RegisterDeviceRemovedEvent`), so nothing
+  polls for it.
+- A touchpad gesture advances only when Direct Manipulation is polled, so it asks for
+  frames from the first contact until its inertia is over (`OnInteraction`, as in
+  Chromium).
+- Tests: `src/vsync.rs`, `a_gesture_is_polled_until_it_settles_and_no_longer`
+  (ignored: it injects touch input) and the app's `src/ui/frames_test.rs` (ignored:
+  it opens a window).

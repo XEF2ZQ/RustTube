@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use gpui::*;
@@ -18,6 +19,10 @@ use crate::*;
 /// visual output.
 const DEFAULT_VIEWPORT_SIZE: i32 = 1000;
 
+/// Polling goes on this long after the last sign of a touchpad gesture, for the
+/// updates that settle the viewport.
+const SETTLE_TIME: Duration = Duration::from_millis(300);
+
 pub(crate) struct DirectManipulationHandler {
     manager: IDirectManipulationManager,
     update_manager: IDirectManipulationUpdateManager,
@@ -26,6 +31,9 @@ pub(crate) struct DirectManipulationHandler {
     window: HWND,
     scale_factor: Rc<Cell<f32>>,
     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
+    /// A touchpad contact is down, or its inertia is still running.
+    interacting: Rc<Cell<bool>>,
+    settle_until: Cell<Instant>,
 }
 
 impl DirectManipulationHandler {
@@ -66,11 +74,14 @@ impl DirectManipulationHandler {
             let scale_factor = Rc::new(Cell::new(scale_factor));
             let pending_events = Rc::new(RefCell::new(Vec::new()));
 
+            let interacting = Rc::new(Cell::new(false));
+
             let event_handler: IDirectManipulationViewportEventHandler =
                 DirectManipulationEventHandler::new(
                     window,
                     Rc::clone(&scale_factor),
                     Rc::clone(&pending_events),
+                    Rc::clone(&interacting),
                 )
                 .into();
 
@@ -86,6 +97,8 @@ impl DirectManipulationHandler {
                 window,
                 scale_factor,
                 pending_events,
+                interacting,
+                settle_until: Cell::new(Instant::now()),
             })
         }
     }
@@ -94,15 +107,36 @@ impl DirectManipulationHandler {
         self.scale_factor.set(scale_factor);
     }
 
-    pub fn on_pointer_hit_test(&self, wparam: WPARAM) {
+    fn begin_contact(&self, pointer_id: u32) {
+        unsafe { self.viewport.SetContact(pointer_id) }.log_err();
+        self.settle_until.set(Instant::now() + SETTLE_TIME);
+    }
+
+    /// Returns whether a touchpad gesture may have begun, which must be polled for.
+    pub fn on_pointer_hit_test(&self, wparam: WPARAM) -> bool {
         unsafe {
             let pointer_id = wparam.loword() as u32;
             let mut pointer_type = POINTER_INPUT_TYPE::default();
             if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
             {
-                self.viewport.SetContact(pointer_id).log_err();
+                self.begin_contact(pointer_id);
+                return true;
             }
         }
+        false
+    }
+
+    /// Whether a touchpad gesture is under way, so [`Self::update`] has to be
+    /// called on the next frame as well.
+    pub fn is_active(&self) -> bool {
+        let now = Instant::now();
+        let moving = unsafe { self.viewport.GetStatus() }.is_ok_and(|status| {
+            status == DIRECTMANIPULATION_RUNNING || status == DIRECTMANIPULATION_INERTIA
+        });
+        if self.interacting.get() || moving {
+            self.settle_until.set(now + SETTLE_TIME);
+        }
+        now < self.settle_until.get()
     }
 
     pub fn update(&self) {
@@ -133,7 +167,10 @@ enum GestureKind {
     Pinch,
 }
 
-#[windows_core::implement(IDirectManipulationViewportEventHandler)]
+#[windows_core::implement(
+    IDirectManipulationViewportEventHandler,
+    IDirectManipulationInteractionEventHandler
+)]
 struct DirectManipulationEventHandler {
     window: HWND,
     scale_factor: Rc<Cell<f32>>,
@@ -143,6 +180,7 @@ struct DirectManipulationEventHandler {
     last_y_offset: Cell<f32>,
     scroll_phase: Cell<TouchPhase>,
     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
+    interacting: Rc<Cell<bool>>,
 }
 
 impl DirectManipulationEventHandler {
@@ -150,6 +188,7 @@ impl DirectManipulationEventHandler {
         window: HWND,
         scale_factor: Rc<Cell<f32>>,
         pending_events: Rc<RefCell<Vec<PlatformInput>>>,
+        interacting: Rc<Cell<bool>>,
     ) -> Self {
         Self {
             window,
@@ -160,6 +199,7 @@ impl DirectManipulationEventHandler {
             last_y_offset: Cell::new(0.0),
             scroll_phase: Cell::new(TouchPhase::Started),
             pending_events,
+            interacting,
         }
     }
 
@@ -201,6 +241,27 @@ impl DirectManipulationEventHandler {
             let _ = ScreenToClient(self.window, &mut point);
             logical_point(point.x as f32, point.y as f32, scale_factor)
         }
+    }
+}
+
+// Queried from the viewport event handler by Direct Manipulation, which reports
+// here when a contact goes down and when the last one and its inertia are over.
+impl IDirectManipulationInteractionEventHandler_Impl for DirectManipulationEventHandler_Impl {
+    fn OnInteraction(
+        &self,
+        _viewport: windows_core::Ref<'_, IDirectManipulationViewport2>,
+        interaction: DIRECTMANIPULATION_INTERACTION_TYPE,
+    ) -> windows_core::Result<()> {
+        if interaction == DIRECTMANIPULATION_INTERACTION_BEGIN {
+            self.interacting.set(true);
+            // Polling starts with a frame, and goes on while `is_active`.
+            unsafe { InvalidateRect(Some(self.window), None, false) }
+                .ok()
+                .log_err();
+        } else if interaction == DIRECTMANIPULATION_INTERACTION_END {
+            self.interacting.set(false);
+        }
+        Ok(())
     }
 }
 
@@ -358,4 +419,215 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
 fn float_equals(f1: f32, f2: f32) -> bool {
     const EPSILON_SCALE: f32 = 0.00001;
     (f1 - f2).abs() < EPSILON_SCALE * f1.abs().max(f2.abs()).max(EPSILON_SCALE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::{
+        System::{LibraryLoader::GetModuleHandleW, Ole::OleInitialize},
+        UI::Controls::*,
+    };
+    use windows::core::w;
+
+    thread_local! {
+        static HANDLER: RefCell<Option<Rc<DirectManipulationHandler>>> = const { RefCell::new(None) };
+        static POLLING: Cell<bool> = const { Cell::new(false) };
+        /// Whether the contact itself asks for a frame, or only the interaction that
+        /// Direct Manipulation reports for it.
+        static HIT_TEST_POLLS: Cell<bool> = const { Cell::new(true) };
+    }
+
+    unsafe extern "system" fn window_proc(
+        window: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if message == WM_POINTERDOWN {
+            // What a touchpad reports with `DM_POINTERHITTEST`.
+            if let Some(handler) = HANDLER.with(|handler| handler.borrow().clone()) {
+                handler.begin_contact(wparam.loword() as u32);
+                POLLING.set(HIT_TEST_POLLS.get());
+            }
+            return LRESULT(0);
+        }
+        if message == WM_PAINT {
+            unsafe { ValidateRect(Some(window), None) }.unwrap();
+            POLLING.set(true);
+            return LRESULT(0);
+        }
+        unsafe { DefWindowProcW(window, message, wparam, lparam) }
+    }
+
+    /// Runs the window for `time` like `draw_window` does: Direct Manipulation is
+    /// updated on each frame that was asked for, or on every one with `always`.
+    fn run_frames(
+        handler: &DirectManipulationHandler,
+        time: Duration,
+        always: bool,
+        events: &mut Vec<PlatformInput>,
+    ) -> usize {
+        let end = Instant::now() + time;
+        let mut updates = 0;
+        while Instant::now() < end {
+            let mut message = MSG::default();
+            while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+                unsafe { DispatchMessageW(&message) };
+            }
+            if always || POLLING.get() {
+                updates += 1;
+                handler.update();
+                POLLING.set(handler.is_active());
+                events.append(&mut handler.drain_events());
+            }
+            std::thread::sleep(Duration::from_millis(4));
+        }
+        updates
+    }
+
+    /// Drags a finger up over the window. Returns the scrolled distance, whether the
+    /// gesture was ended, and how many frames it took.
+    fn drag(
+        handler: &DirectManipulationHandler,
+        window: HWND,
+        always: bool,
+    ) -> (f32, bool, usize) {
+        let device = unsafe { CreateSyntheticPointerDevice(PT_TOUCH, 1, POINTER_FEEDBACK_NONE) }
+            .expect("a synthetic touch device");
+        let mut rect = RECT::default();
+        unsafe { GetWindowRect(window, &mut rect) }.unwrap();
+        let x = (rect.left + rect.right) / 2;
+        let inject = |y: i32, flags: POINTER_FLAGS| {
+            let mut info = POINTER_TYPE_INFO {
+                r#type: PT_TOUCH,
+                ..Default::default()
+            };
+            info.Anonymous.touchInfo = POINTER_TOUCH_INFO {
+                pointerInfo: POINTER_INFO {
+                    pointerType: PT_TOUCH,
+                    pointerFlags: flags,
+                    ptPixelLocation: POINT { x, y },
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            unsafe { InjectSyntheticPointerInput(device, &[info]) }.expect("injected touch");
+        };
+        let mut events = Vec::new();
+        let mut frames = 0;
+        let start = rect.bottom - 40;
+        inject(
+            start,
+            POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT,
+        );
+        // A finger that rests first: the gesture starts later than the contact.
+        for _ in 0..10 {
+            frames += run_frames(handler, Duration::from_millis(50), always, &mut events);
+            inject(
+                start,
+                POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT,
+            );
+        }
+        for step in 1..=30 {
+            inject(
+                start - step * 6,
+                POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT,
+            );
+            frames += run_frames(handler, Duration::from_millis(8), always, &mut events);
+        }
+        // Held still before it lifts, so that there is no inertia to compare.
+        for _ in 0..10 {
+            inject(
+                start - 180,
+                POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT,
+            );
+            frames += run_frames(handler, Duration::from_millis(20), always, &mut events);
+        }
+        inject(start - 180, POINTER_FLAG_UP);
+        frames += run_frames(handler, Duration::from_millis(1200), always, &mut events);
+        unsafe { DestroySyntheticPointerDevice(device) };
+
+        let mut distance = 0.;
+        let mut ended = false;
+        for event in &events {
+            if let PlatformInput::Scroll(scroll) = event {
+                if let ScrollDelta::Pixels(delta) = scroll.delta {
+                    distance += delta.y.as_f32();
+                }
+                ended = scroll.touch_phase == TouchPhase::Ended;
+            }
+        }
+        (distance, ended, frames)
+    }
+
+    /// Windows cannot inject touchpad input, so this drags a finger over a touch
+    /// screen, which Direct Manipulation handles the same way from the contact on.
+    // not gpui's own `test`, which `super::*` brings in
+    #[::core::prelude::v1::test]
+    #[ignore = "shows a window and injects touch input into it"]
+    fn a_gesture_is_polled_until_it_settles_and_no_longer() {
+        let window = unsafe {
+            OleInitialize(None).unwrap();
+            let class = w!("gpui-direct-manipulation-test");
+            let instance = GetModuleHandleW(None).unwrap().into();
+            RegisterClassW(&WNDCLASSW {
+                lpfnWndProc: Some(window_proc),
+                hInstance: instance,
+                lpszClassName: class,
+                ..Default::default()
+            });
+            CreateWindowExW(
+                WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                class,
+                w!("Direct Manipulation test"),
+                WS_POPUP | WS_VISIBLE,
+                80,
+                80,
+                360,
+                320,
+                None,
+                None,
+                Some(instance),
+                None,
+            )
+            .unwrap()
+        };
+        let handler = Rc::new(DirectManipulationHandler::new(window, 1.0).unwrap());
+        HANDLER.set(Some(handler.clone()));
+        let mut events = Vec::new();
+        run_frames(&handler, Duration::from_millis(300), true, &mut events);
+        // Never touch anything but the test window.
+        for y in [90, 200, 390] {
+            assert_eq!(unsafe { WindowFromPoint(POINT { x: 260, y }) }, window);
+        }
+
+        let (reference, reference_ended, every_frame) = drag(&handler, window, true);
+        POLLING.set(false);
+        assert_eq!(
+            run_frames(&handler, Duration::from_millis(300), false, &mut events),
+            0,
+            "nothing is polled without a contact"
+        );
+        for hit_test_polls in [true, false] {
+            HIT_TEST_POLLS.set(hit_test_polls);
+            let (distance, ended, frames) = drag(&handler, window, false);
+            eprintln!(
+                "polled from the {}: {distance} px in {frames} frames, always polled: \
+                 {reference} px in {every_frame} frames",
+                if hit_test_polls { "contact" } else { "interaction" }
+            );
+            assert!(reference_ended && ended, "the gesture did not end");
+            assert!(distance < -100., "the drag did not scroll");
+            assert!((distance - reference).abs() < 8., "part of the drag was lost");
+            assert!(!POLLING.get(), "polling did not stop");
+            // Stopping early would leave events behind for the next gesture.
+            events.clear();
+            run_frames(&handler, Duration::from_millis(200), true, &mut events);
+            assert!(events.is_empty(), "polling stopped before the gesture settled");
+            POLLING.set(false);
+        }
+        HANDLER.set(None);
+        unsafe { DestroyWindow(window) }.unwrap();
+    }
 }

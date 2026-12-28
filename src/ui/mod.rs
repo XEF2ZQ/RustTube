@@ -1,6 +1,8 @@
 pub mod app;
 pub mod app_icon;
 pub mod cards;
+#[cfg(all(test, windows))]
+mod frames_test;
 pub(crate) mod history;
 pub mod image_cache;
 pub mod music;

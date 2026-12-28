@@ -158,6 +158,7 @@ impl WindowsWindowInner {
             WM_SETTINGCHANGE => self.handle_system_settings_changed(handle, wparam, lparam),
             WM_INPUTLANGCHANGE => self.handle_input_language_changed(),
             WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
+            WM_WINDOWPOSCHANGED => self.handle_window_pos_changed(lparam),
             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
             WM_GPUI_CURSOR_STYLE_CHANGED
@@ -251,6 +252,8 @@ impl WindowsWindowInner {
         }
 
         self.handle_size_change(new_size, scale_factor, should_resize_renderer);
+        // Serves a request made while the window was minimized.
+        self.state.frame_demand.request_again();
         Some(0)
     }
 
@@ -267,9 +270,7 @@ impl WindowsWindowInner {
             && let Err(e) = self.state.renderer.borrow_mut().resize(device_size)
         {
             log::error!("Failed to resize renderer, invalidating devices: {}", e);
-            self.state
-                .invalidate_devices
-                .store(true, std::sync::atomic::Ordering::Release);
+            self.state.vsync_signal.invalidate_devices();
         }
         if let Some(mut callback) = self.state.callbacks.resize.take() {
             callback(new_logical_size, scale_factor);
@@ -1353,6 +1354,17 @@ impl WindowsWindowInner {
         self.report_visibility();
         if wparam.0 == 1 {
             self.draw_window(handle, false);
+            self.state.frame_demand.request_again();
+        }
+        None
+    }
+
+    fn handle_window_pos_changed(&self, lparam: LPARAM) -> Option<isize> {
+        // SAFETY: `WM_WINDOWPOSCHANGED` passes a pointer to a `WINDOWPOS`.
+        let position = unsafe { &*(lparam.0 as *const WINDOWPOS) };
+        if position.flags.contains(SWP_SHOWWINDOW) {
+            // `WM_SHOWWINDOW` arrives before the window is visible, this one after.
+            self.state.frame_demand.request_again();
         }
         None
     }
@@ -1373,6 +1385,9 @@ impl WindowsWindowInner {
                     return;
                 }
                 this.state.last_visibility.set(Some(visibility));
+                if visibility.is_visible() {
+                    this.state.frame_demand.request_again();
+                }
                 if let Some(mut callback) = this.state.callbacks.visibility_change.take() {
                     callback(visibility);
                     this.state.callbacks.visibility_change.set(Some(callback));
@@ -1422,7 +1437,9 @@ impl WindowsWindowInner {
     }
 
     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
-        self.state.direct_manipulation.on_pointer_hit_test(wparam);
+        if self.state.direct_manipulation.on_pointer_hit_test(wparam) {
+            self.state.frame_demand.request();
+        }
         None
     }
 
@@ -1435,16 +1452,25 @@ impl WindowsWindowInner {
             }
             // Validate the region so a nested message pump doesn't keep
             // re-dispatching WM_PAINT for the still-invalid region in a busy
-            // loop until the in-progress draw unwinds. The vsync thread
-            // re-invalidates every window on each vsync (see
-            // `begin_vsync_thread`), so the deferred frame still gets drawn,
-            // at most one vsync late.
+            // loop until the in-progress draw unwinds. Ask the vsync thread
+            // for another frame, so the deferred one still gets drawn, at
+            // most one vsync late.
             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+            self.state.frame_demand.request_again();
             return Some(0);
         };
         let mut request_frame = self.state.callbacks.request_frame.take()?;
 
+        // Before the frame, not after it: the next one can be asked for, and its
+        // paint requested by the vsync thread, while this one is still being drawn.
+        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+        self.state.frame_demand.take();
+
         self.state.direct_manipulation.update();
+        // A touchpad gesture advances only when it is polled.
+        if self.state.direct_manipulation.is_active() {
+            self.state.frame_demand.request();
+        }
 
         let events = self.state.direct_manipulation.drain_events();
         if !events.is_empty() {
@@ -1475,7 +1501,6 @@ impl WindowsWindowInner {
 
         self.state.callbacks.request_frame.set(Some(request_frame));
         self.update_ime_enabled(handle);
-        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
 
         Some(0)
     }
