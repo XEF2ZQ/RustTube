@@ -921,6 +921,15 @@ impl PlatformWindow for WindowsWindow {
         self.state.hovered.get()
     }
 
+    fn is_pointer_elsewhere(&self) -> bool {
+        // Going from the title bar into the content also counts as leaving, and Windows says
+        // so after the first move there: look where the pointer is before believing it.
+        let mut point = POINT::default();
+        !self.state.hovered.get()
+            && unsafe { GetCursorPos(&mut point) }.is_ok()
+            && unsafe { WindowFromPoint(point) } != self.0.hwnd
+    }
+
     fn background_appearance(&self) -> WindowBackgroundAppearance {
         self.state.background_appearance.get()
     }

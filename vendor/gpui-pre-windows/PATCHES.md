@@ -56,3 +56,8 @@ rate, with nothing to draw and even while minimized.
 - Tests: `src/vsync.rs`, `a_gesture_is_polled_until_it_settles_and_no_longer`
   (ignored: it injects touch input) and the app's `src/ui/frames_test.rs` (ignored:
   it opens a window). Run the first two with `cargo test -p gpui-pre-windows --lib`.
+
+Hover ends with the pointer: `is_pointer_elsewhere` answers whether the pointer is over
+another window, from `WM_MOUSELEAVE` and, because that also comes when the pointer goes from
+the title bar into the content, from the window that is really under it. See the
+corresponding patch in gpui-pre.

@@ -34,3 +34,10 @@ Frames on demand on Windows: `PlatformWindow::defer_frame` tells the platform ho
 the next frame is throttled, and a frame request that arrives in the middle of a draw
 wakes the platform again instead of relying on it to ask on every refresh. See the
 corresponding patch in gpui-pre-windows.
+
+Hover ends with the pointer on Windows: `on_hover` compared the element with the last known
+position of the pointer. That is known, too, for a window that opens behind another one, and
+it stays when the pointer leaves the window, so a hover began or went on with nobody there
+(a video preview played on, at a tenth of a processor core). `PlatformWindow::is_pointer_elsewhere`
+now answers that; other platforms keep their behaviour. Test: the app's
+`src/ui/frames_test.rs`, `hover_needs_the_pointer_in_this_window` (ignored: it opens windows).

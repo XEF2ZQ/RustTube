@@ -1802,10 +1802,15 @@ pub enum HoverListenerMode {
 
 impl HoverListenerMode {
     fn is_hovered(self, hitbox: &Hitbox, window: &Window) -> bool {
-        match self {
+        let is_hovered = match self {
             Self::InputModalityAware => hitbox.is_hovered(window),
             Self::InputModalityIndependent => hitbox.id.is_hovered_ignoring_last_input(window),
-        }
+        };
+        // The position of the pointer is known, too, when the window opens behind another one,
+        // and it stays when the pointer leaves: then nobody points at this element.
+        is_hovered
+            && (window.captured_hitbox() == Some(hitbox.id)
+                || !window.platform_window.is_pointer_elsewhere())
     }
 }
 
