@@ -8,9 +8,12 @@ use anyhow::{Context as _, Result, anyhow};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const REPO: &str = "amitskr/RustTube";
+// This fork takes updates only from itself. The official RustTube is another program: it
+// redraws every window on every tick of the screen (docs/z5), and its version number can
+// be higher, so it used to be offered here as an update and would have undone the fork.
+const REPO: &str = "XEF2ZQ/RustTube";
 const RELEASE_REPOS: [&str; 1] = [REPO];
-pub const RELEASES_PAGE: &str = "https://github.com/amitskr/RustTube/releases";
+pub const RELEASES_PAGE: &str = "https://github.com/XEF2ZQ/RustTube/releases";
 
 #[derive(Clone, Debug)]
 pub struct Release {
@@ -397,6 +400,8 @@ mod tests {
         // another repository, or a name that is a path
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/someone/else/releases/download/v1.0.0/{good}"))]).is_none());
         assert!(pick_asset(&[asset(&format!("..\\{good}"), &format!("https://github.com/{}/releases/download/v1.0.0/x", super::REPO))]).is_none());
+        // the original is rejected: its program does not have what this fork is for
+        assert!(pick_asset(&[asset(&good, &format!("https://github.com/amitskr/RustTube/releases/download/v1.0.0/{good}"))]).is_none());
         // upstream repositories are rejected so updates only come from RustTube
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProject/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_none());
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_none());

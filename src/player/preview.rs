@@ -15,6 +15,8 @@ use std::time::Duration;
 
 /// How long the pointer has to rest on a thumbnail before the preview starts.
 const DELAY: Duration = Duration::from_millis(650);
+/// A preview whose thumbnail the pointer has not left for this long plays for nobody.
+const LEFT_ALONE: Duration = Duration::from_secs(180);
 
 pub struct Preview {
     mpv: Option<Arc<Mpv>>,
@@ -119,11 +121,18 @@ pub fn hover(id: &str, hovered: bool, cx: &mut App) {
             let Ok(info) = info else { return };
             p.update(cx, |p, cx| p.start(&info, cx));
         });
+        // still the same one after minutes: whoever pointed at it has gone away
+        cx.background_executor().timer(LEFT_ALONE).await;
+        let _ = cx.update(|cx| {
+            if preview(cx).read(cx).serial == serial {
+                stop(cx);
+            }
+        });
     })
     .detach();
 }
 
-/// Ends any preview (pointer left, page changed, real playback started).
+/// Ends any preview (pointer left, page changed, real playback started, another window in front).
 pub fn stop(cx: &mut App) {
     if cx.try_global::<PreviewHandle>().is_none() {
         return;

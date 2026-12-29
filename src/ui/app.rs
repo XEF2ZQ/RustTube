@@ -1651,6 +1651,10 @@ impl AppView {
             if window.is_window_active() {
                 super::history::refresh_current(cx, false);
             } else {
+                // The pointer can still rest where a thumbnail is, and then nothing told its preview
+                // to stop: it played on behind another window, or minimized, until the pointer moved
+                // (up to a tenth of a processor core, and the network).
+                crate::player::preview::stop(cx);
                 this.space_down = false;
                 player(cx).update(cx, |p, cx| {
                     p.end_boost();
